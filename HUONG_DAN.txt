@@ -1,0 +1,17 @@
+CÁCH ĐƯA PHẦN MỀM LÊN ĐIỆN THOẠI ANDROID
+
+Bước 1. Đưa thư mục này lên một địa chỉ HTTPS (bắt buộc để cài được trên Android):
+  - Cách nhanh, miễn phí: Netlify Drop (app.netlify.com/drop) hoặc GitHub Pages.
+  - Kéo cả thư mục massda-android vào Netlify Drop, bạn sẽ nhận được một đường link.
+
+Bước 2. Trên điện thoại Android, mở Chrome và vào đường link đó.
+
+Bước 3. Bấm dấu ba chấm (⋮) góc trên bên phải, chọn "Thêm vào màn hình chính" (hoặc "Cài đặt ứng dụng").
+  Biểu tượng "M" sẽ xuất hiện trên màn hình, mở ra như một ứng dụng riêng, không có thanh địa chỉ.
+
+Ghi chú:
+  - Dữ liệu được lưu trên chính điện thoại (localStorage). Nếu xoá dữ liệu trình duyệt, dữ liệu sẽ mất.
+    Muốn dùng chung nhiều máy, cần một máy chủ lưu dữ liệu tập trung.
+  - Mật khẩu tài khoản demo đang nằm trong mã nguồn. Khi triển khai thật, cần đổi sang đăng nhập qua máy chủ.
+  - Để đưa lên Google Play dưới dạng file APK/AAB, có thể dùng Trusted Web Activity hoặc Capacitor
+    với Android Studio. Cần tài khoản Google Play Console (phí một lần).
