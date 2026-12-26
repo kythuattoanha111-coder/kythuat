@@ -563,6 +563,27 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 
 #menubox{display:none!important}
 
+/* Đẩy thanh điều hướng lên trên huy hiệu "Powered by Netlify" (do Netlify tự hiển thị) */
+@media (max-width:860px){
+  #bottomnav{bottom:70px}
+  .voice-btn{bottom:146px}
+  .mb-panel{bottom:150px}
+  main{padding-bottom:150px}
+}
+
+/* Ẩn thanh điều hướng dưới trên điện thoại; dùng nút ☰ để mở menu */
+@media (max-width:860px){
+  #bottomnav{display:none!important}
+  .voice-btn{bottom:70px}
+  .mb-panel{bottom:80px}
+  main{padding-bottom:90px}
+}
+
+/* Nút giọng nói trên điện thoại: đặt ở góc trên bên phải */
+@media (max-width:860px){
+  .voice-btn{top:12px;right:12px;bottom:auto;padding:8px 12px;font-size:13px;z-index:80}
+}
+
 </style>
 </head>
 <body>
@@ -614,6 +635,7 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
     <div id="kepm" style="display:none"></div>
     <div id="dnnew" style="display:none"></div>
     <div id="tqtbox" style="display:none"></div>
+    <div id="scbox" style="display:none"></div>
     <div class="panel"><div class="scroll"><table id="tbl"></table></div></div>
     <div id="dash" style="display:none"></div>
     <div id="perm" style="display:none"></div>
@@ -695,6 +717,8 @@ const SHEETS = [
 ["DN_GIA2","DN ĐƠN GIÁ BỔ SUNG","Kỳ yyyy-mm|Giá chiếu sáng 1 pha|Giá nước|Xử lý nước thải|Phí rác (canteen)","Kỳ|Giá chiếu sáng 1 pha|Giá nước|Xử lý nước thải|Phí rác (canteen)"],
 ["DN_THIETBI","DN THIẾT BỊ CĂNG TIN (KHẤU TRỪ)","Kỳ yyyy-mm|Mã đồng hồ|Tên thiết bị|Công suất (W)|Giờ/ngày|Ngày/tháng","Kỳ|Mã đồng hồ|Tên thiết bị|Công suất (W)|Giờ/ngày|Ngày/tháng"],
 ["DN_HD","DN HOÁ ĐƠN TỔNG","Kỳ yyyy-mm|Tổng kWh|Tổng tiền (đ)","Kỳ|Tổng kWh|Tổng tiền (đ)"]
+,
+["KHO_MA_LOI","KHO MÃ LỖI - HỖ TRỢ SỬA CHỮA","Loại|Hãng|Mã lỗi|Ý nghĩa|Nguyên nhân|Vật tư|Các bước|An toàn","Loại|Hãng|Mã lỗi|Ý nghĩa|Nguyên nhân|Vật tư|Các bước|An toàn"]
 ].map(([n,t,h,c]) => ({n, t, h: h.split("|"), c: c.split("|")}));
 
 // Dữ liệu: mỗi sheet là danh sách các dòng (mảng giá trị theo đúng thứ tự cột)
@@ -709,7 +733,7 @@ const GROUPS = [
   ["Nhân sự", ["NHAN_SU", "NS_TRUC", "NS_CHAM"]],
   ["Quản trị", ["PERM", "IMPORT"]],
   ["Thiết bị & vận hành", ["THIET_BI","CKHT","LICH_BD","BAN_GIAO_CA","OT_DIEU_HOA"]],
-  ["Sự cố & sửa chữa", ["PHIEU_SUA_CHUA","KE_PM","KE_HOACH_PM","PHIEU_BAO_TRI"]],
+  ["Sự cố & sửa chữa", ["SUA_CHUA","PHIEU_SUA_CHUA","KE_PM","KE_HOACH_PM","PHIEU_BAO_TRI"]],
   ["Nhà thầu & thi công", ["NHA_THAU","GIAM_SAT_THI_CONG", "HO_SO_HC", "TQT"]],
   ["Năng lượng & kho", ["DIEN_NUOC","KHO_VAT_TU","NHAP_KHO","BAO_CAO_KPI"]]
 ];
@@ -746,9 +770,10 @@ ICON.NS_CHAM = ICON.NS_CHAM || SVG('<circle cx="12" cy="12" r="9"/><path d="M8 1
 ICON.IMPORT = ICON.IMPORT || SVG('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>');
 ICON.KE_PM = ICON.KE_PM || SVG('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>');
 ICON.TQT = ICON.TQT || SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>');
+ICON.SUA_CHUA = ICON.PHIEU_SUA_CHUA;
 ICON.KE_PM = ICON.KE_HOACH_PM;
 ICON.TQT = ICON.HO_SO_HC;
-const LABEL = {DASH:"Dashboard",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
+const LABEL = {DASH:"Dashboard",SUA_CHUA:"Hỗ trợ sửa chữa",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
 const BAD = /Hư hỏng|Sự cố|Khẩn|Trễ|Chưa khắc phục|Từ chối|Không đạt|Ngừng|Quá hạn|Thiếu/;
 const OK = /Finished|Đủ|Hoàn|Đạt|Đóng|Hoạt động|Thấp|Tốt|Đang hợp tác|Đã khắc phục|Đã duyệt|Đã xác nhận|Đã đóng/;
 const WARN = /Theo dõi|Cao|Chờ|Trung bình|Đang|Cần|Mới|Tiếp nhận|Đến hạn|Đã lên lịch|Đăng ký|Chưa/;
@@ -1053,6 +1078,120 @@ function bnRender(){
     return `<button type="button" class="${cur === n ? "on" : ""}" onclick="pick('${n}')">${ICON[n] || ""}<span>${label}</span></button>`;
   }).join("");
 }
+const SC_LOAI = ["Điều hoà", "Thang máy", "Máy bơm nước", "Máy phát điện", "Tủ báo cháy", "UPS", "Camera", "Quạt hút / thông gió", "Tủ điện", "Máy sấy tay", "Đèn chiếu sáng"];
+const SC_TC = {
+  "Điều hoà": [
+    {ten: "Không lạnh / lạnh yếu", nn: ["Thiếu gas hoặc rò rỉ gas", "Lọc gió bẩn làm giảm lưu lượng", "Quạt dàn nóng không chạy hoặc yếu", "Van tiết lưu hoặc cảm biến nhiệt độ hỏng"], vt: ["Gas đúng loại theo nhãn máy", "Lọc gió", "Tụ điện quạt", "Cảm biến nhiệt độ"], bc: ["Kiểm tra lọc gió, vệ sinh nếu bẩn", "Đo áp suất hút và đẩy so với bảng thông số hãng", "Kiểm tra quạt dàn nóng và tụ điện", "Kiểm tra rò rỉ gas bằng máy dò, sửa điểm rò trước khi nạp", "Nạp gas theo đúng khối lượng ghi trên nhãn máy"], at: ["Ngắt nguồn trước khi mở vỏ", "Thu hồi gas đúng quy định, không xả ra môi trường"]},
+    {ten: "Chảy nước dàn lạnh", nn: ["Ống thoát nước bị tắc hoặc dốc ngược", "Lọc bẩn làm đóng băng dàn lạnh"], vt: ["Ống thoát nước", "Lọc gió"], bc: ["Kiểm tra ống thoát nước và độ dốc", "Vệ sinh lọc và dàn lạnh", "Kiểm tra nhiệt độ cài đặt, tránh cài quá thấp"], at: ["Cẩn thận khi làm việc trên cao"]},
+    {ten: "Không khởi động / tắt liên tục", nn: ["Nguồn điện không ổn định", "Tụ khởi động hỏng", "Bo mạch điều khiển lỗi", "Bảo vệ quá tải kích hoạt"], vt: ["Tụ khởi động", "Bo mạch điều khiển", "Aptomat / contactor"], bc: ["Đo điện áp nguồn", "Kiểm tra tụ và contactor", "Đọc mã lỗi trên điều khiển để khoanh vùng", "Kiểm tra dòng tiêu thụ so với nhãn máy"], at: ["Đo điện khi có điện, đúng cách và có người hỗ trợ", "Xả tụ trước khi chạm"]}
+  ],
+  "Thang máy": [
+    {ten: "Không chạy / dừng giữa chừng", nn: ["Cửa không đóng kín (công tắc cửa)", "Hệ thống an toàn tác động", "Lỗi bo điều khiển hoặc biến tần"], vt: ["Công tắc cửa", "Cảm biến hành trình", "Bo điều khiển"], bc: ["Kiểm tra công tắc cửa tầng và cabin", "Kiểm tra cảm biến hành trình, cửa", "Xem nhật ký lỗi trên bo điều khiển", "Kiểm tra bộ an toàn (safety circuit) theo thứ tự"], at: ["Không vào hố thang khi thang chưa khoá an toàn", "Chỉ làm việc khi đã có người giám sát"]},
+    {ten: "Cửa đóng mở không êm / kẹt", nn: ["Ray cửa bẩn hoặc lệch", "Động cơ cửa yếu", "Bộ cảm biến cửa bị bẩn"], vt: ["Dây đai cửa", "Con lăn", "Cảm biến cửa"], bc: ["Vệ sinh ray cửa và con lăn", "Kiểm tra độ căng dây đai", "Kiểm tra động cơ và cảm biến"], at: ["Ngắt nguồn trước khi thao tác trong hố"]}
+  ],
+  "Máy bơm nước": [
+    {ten: "Không bơm / không có nước", nn: ["Mất điện pha hoặc nguồn cấp yếu", "Rơ-le nhiệt tác động", "Cánh bơm bị kẹt hoặc mòn", "Van hút bị kín khí"], vt: ["Phớt cơ khí", "Tụ khởi động (bơm 1 pha)", "Rơ-le nhiệt", "Cánh bơm"], bc: ["Kiểm tra nguồn và rơ-le nhiệt", "Kiểm tra van hút, lọc hút, mồi lại bơm", "Quay trục bằng tay xem có kẹt không", "Đo điện trở cuộn dây và dòng khi chạy"], at: ["Ngắt nguồn, khoá aptomat trước khi làm việc"]},
+    {ten: "Bơm rung hoặc ồn", nn: ["Mất cân bằng cánh bơm", "Ổ bi mòn", "Bơm hút khí"], vt: ["Ổ bi", "Phớt cơ khí", "Giá đỡ chống rung"], bc: ["Kiểm tra ổ bi bằng cách quay trục", "Kiểm tra đường hút có khí", "Kiểm tra giá đỡ và bulông"], at: ["Không đưa tay vào cánh bơm khi đang cấp điện"]}
+  ],
+  "Máy phát điện": [
+    {ten: "Không khởi động", nn: ["Ắc quy yếu hoặc cực lỏng", "Hết nhiên liệu hoặc lọc nhiên liệu tắc", "Bộ điều khiển AMF lỗi", "Lỗi bộ cảm biến nhiệt độ/áp suất dầu"], vt: ["Ắc quy", "Lọc nhiên liệu", "Lọc gió", "Cầu chì, rơ-le AMF"], bc: ["Kiểm tra điện áp ắc quy, siết cực", "Kiểm tra nhiên liệu và xả nước lọc", "Kiểm tra chế độ AUTO trên bảng điều khiển", "Đọc mã lỗi trên bảng điều khiển để khoanh vùng"], at: ["Không đổ nhiên liệu khi máy đang chạy", "Tránh khí thải trong nhà kín"]},
+    {ten: "Quá nhiệt / báo động nhiệt độ nước làm mát", nn: ["Thiếu nước làm mát hoặc dây curoa lỏng", "Két nước bẩn", "Cảm biến nhiệt lỗi"], vt: ["Dây curoa", "Bơm nước làm mát", "Cảm biến nhiệt độ", "Nước làm mát"], bc: ["Kiểm tra mức nước làm mát (khi máy nguội)", "Kiểm tra độ căng dây curoa", "Kiểm tra két và cánh quạt", "Đo cảm biến nhiệt độ so với điện trở tiêu chuẩn"], at: ["Chờ máy nguội trước khi mở nắp két"]}
+  ],
+  "Tủ báo cháy": [
+    {ten: "Báo lỗi đường truyền / mất tín hiệu một đầu báo", nn: ["Đầu báo hỏng hoặc bị bẩn", "Dây tín hiệu đứt, chạm hoặc oxi hoá", "Địa chỉ đầu báo bị trùng"], vt: ["Đầu báo khói/nhiệt", "Đế đầu báo", "Dây tín hiệu"], bc: ["Đọc mã lỗi và địa chỉ đầu báo trên tủ", "Kiểm tra đầu báo tại vị trí (vệ sinh, thử khói/nhiệt)", "Đo điện trở đường dây, kiểm tra mối nối", "Thay đầu báo nếu không đạt"], at: ["Thông báo cho bảo vệ trước khi tắt chức năng báo cháy", "Khôi phục chức năng ngay sau khi sửa"]},
+    {ten: "Báo cháy giả thường xuyên", nn: ["Đầu báo bụi bẩn", "Hơi nước, bụi xây dựng gần đầu báo", "Điện áp nguồn không ổn định"], vt: ["Đầu báo", "Pin dự phòng"], bc: ["Vệ sinh đầu báo", "Kiểm tra vị trí lắp và nguồn dự phòng", "Kiểm tra pin dự phòng"], at: ["Không tắt hệ thống báo cháy khi chưa có kế hoạch báo cho bảo vệ"]}
+  ],
+  "UPS": [
+    {ten: "Báo lỗi ắc quy / không chuyển đổi sang ắc quy", nn: ["Ắc quy yếu hoặc đã hết tuổi thọ", "Cực ắc quy lỏng hoặc oxi hoá", "Bộ nạp không hoạt động"], vt: ["Ắc quy", "Cầu chì ắc quy", "Bo mạch nạp"], bc: ["Đo điện áp ắc quy khi không tải", "Siết và vệ sinh cực ắc quy", "Kiểm tra bộ nạp và cầu chì", "Thay ắc quy nếu không đạt"], at: ["Ắc quy có điện áp cao, không đeo trang sức khi làm việc", "Thu gom ắc quy cũ đúng quy định"]},
+    {ten: "Quá tải hoặc báo bypass", nn: ["Tải vượt công suất", "Quạt làm mát bẩn hoặc hỏng", "Nhiệt độ phòng đặt UPS cao"], vt: ["Quạt làm mát", "Bộ lọc gió"], bc: ["Kiểm tra tải đang kết nối so với công suất", "Vệ sinh bộ lọc và quạt", "Kiểm tra nhiệt độ phòng"], at: ["Ngắt tải không cần thiết trước khi kiểm tra"]}
+  ],
+  "Camera": [
+    {ten: "Mất hình hoặc hình nhoè", nn: ["Nguồn cấp không ổn định", "Ống kính bẩn hoặc hơi nước", "Cáp tín hiệu hỏng hoặc chân đầu nối oxi hoá", "Đầu ghi lỗi"], vt: ["Cáp tín hiệu", "Đầu nối BNC/RJ45", "Adapter nguồn"], bc: ["Kiểm tra nguồn adapter", "Vệ sinh ống kính", "Kiểm tra cáp bằng cách thay cáp tạm", "Kiểm tra đầu ghi và cấu hình"], at: ["Ngắt nguồn trước khi thao tác với cáp"]}
+  ],
+  "Quạt hút / thông gió": [
+    {ten: "Quạt không quay hoặc yếu", nn: ["Tụ khởi động hỏng", "Bạc đạn mòn", "Cánh quạt bám bụi", "Dây cấp nguồn lỏng"], vt: ["Tụ quạt", "Bạc đạn", "Dây nguồn"], bc: ["Kiểm tra nguồn và dây cấp", "Quay trục bằng tay xem có nặng không", "Đo tụ quạt", "Vệ sinh cánh quạt"], at: ["Ngắt nguồn trước khi vệ sinh cánh quạt"]},
+    {ten: "Quạt ồn", nn: ["Bạc đạn mòn", "Cánh quạt lệch cân bằng", "Bulông lỏng"], vt: ["Bạc đạn", "Cánh quạt", "Bulông"], bc: ["Siết lại bulông", "Kiểm tra bạc đạn", "Vệ sinh cánh quạt"], at: ["Ngắt nguồn trước khi thao tác"]}
+  ],
+  "Tủ điện": [
+    {ten: "Aptomat nhảy liên tục", nn: ["Quá tải", "Ngắn mạch trên tải", "Aptomat yếu hoặc cách điện kém", "Tiếp xúc kém làm nóng"], vt: ["Aptomat", "Dây dẫn", "Đầu cốt"], bc: ["Ngắt tải, đóng aptomat không tải để kiểm tra", "Đo cách điện từng nhánh", "Kiểm tra nhiệt độ các mối nối", "Thay aptomat nếu không đạt"], at: ["Đo điện đúng quy trình, có thiết bị đo phù hợp", "Không đóng aptomat khi chưa xác định nguyên nhân"]},
+    {ten: "Nóng bất thường ở mối nối", nn: ["Siết chưa chặt", "Đầu cốt oxi hoá", "Quá tải kéo dài"], vt: ["Đầu cốt", "Thanh đồng/kẹp", "Băng cách điện"], bc: ["Ngắt điện, siết lại mối nối", "Thay đầu cốt bị oxi hoá", "Đo dòng tải so với tiết diện dây"], at: ["Ngắt nguồn trước khi siết"]}
+  ],
+  "Máy sấy tay": [
+    {ten: "Không thổi gió / không cảm biến", nn: ["Cảm biến hồng ngoại bẩn hoặc hỏng", "Motor quạt hỏng", "Nguồn cấp yếu"], vt: ["Cảm biến hồng ngoại", "Motor quạt", "Tụ (nếu có)"], bc: ["Vệ sinh cảm biến", "Kiểm tra điện áp đầu vào", "Kiểm tra motor quạt"], at: ["Ngắt nguồn trước khi tháo vỏ"]}
+  ],
+  "Đèn chiếu sáng": [
+    {ten: "Đèn không sáng hoặc nhấp nháy", nn: ["Bóng hết tuổi thọ", "Chấn lưu / driver hỏng", "Tiếp xúc đui đèn kém"], vt: ["Bóng đèn", "Chấn lưu / driver", "Đui đèn", "Công tắc"], bc: ["Thay bóng thử", "Kiểm tra điện áp đầu vào đui", "Kiểm tra driver/chấn lưu", "Siết lại đầu nối"], at: ["Ngắt nguồn trước khi thay"]}
+  ]
+};
+const SC_STATE = {loai: "", hang: "Chung", ma: "", tc: "", form: false};
+function scHangs(loai){ return [...new Set(DB.KHO_MA_LOI.filter(r => r[0] === loai).map(r => r[1]).filter(Boolean))].sort(); }
+function scLinesOf(t){ return String(t || "").split("\n").map(s => s.trim()).filter(Boolean); }
+function scList(title, items, ordered){
+  if (!items || !items.length) return "";
+  const tag = ordered ? "ol" : "ul";
+  return `<div style="margin-top:10px"><b style="color:#0F7F86">${title}</b><${tag} style="margin:4px 0 0;padding-left:20px">${items.map(i => `<li>${esc(i)}</li>`).join("")}</${tag}></div>`;
+}
+function scRender(){
+  const box = document.getElementById("scbox");
+  if (!SC_STATE.loai) SC_STATE.loai = SC_LOAI[0];
+  const loai = SC_STATE.loai;
+  const hangs = ["Chung", ...scHangs(loai)];
+  if (!hangs.includes(SC_STATE.hang)) SC_STATE.hang = "Chung";
+  const tcs = (SC_TC[loai] || []).map(t => t.ten);
+  if (!tcs.includes(SC_STATE.tc)) SC_STATE.tc = "";
+  let res = "";
+  if (SC_STATE.ma.trim()) {
+    const kq = DB.KHO_MA_LOI.filter(r => r[0] === loai && String(r[2]).toLowerCase() === SC_STATE.ma.trim().toLowerCase() && (r[1] === SC_STATE.hang || r[1] === "Chung"));
+    if (kq.length) kq.forEach(r => { res += `<div class="dcard" style="margin-bottom:12px"><h3 style="margin:0">Mã ${esc(r[2])} · ${esc(r[1])}</h3><p style="margin:4px 0 0;font-weight:600">${esc(r[3])}</p>
+      ${scList("Nguyên nhân", scLinesOf(r[4]))}${scList("Vật tư nghi hỏng", scLinesOf(r[5]))}${scList("Các bước xử lý", scLinesOf(r[6]), true)}${scList("Lưu ý an toàn", scLinesOf(r[7]))}</div>`; });
+    else res += `<div class="warn">Chưa có mã "${esc(SC_STATE.ma)}" của hãng ${esc(SC_STATE.hang)} trong kho. Tra sách hướng dẫn của hãng và thêm vào kho bên dưới.</div>`;
+  }
+  if (SC_STATE.tc) {
+    const t = (SC_TC[loai] || []).find(x => x.ten === SC_STATE.tc);
+    if (t) res += `<div class="dcard" style="margin-bottom:12px"><h3 style="margin:0">${esc(t.ten)}</h3><p class="muted" style="margin:4px 0 0">Hướng dẫn chung cho ${esc(loai)}, đối chiếu thêm với hãng ${esc(SC_STATE.hang)}.</p>
+      ${scList("Nguyên nhân thường gặp", t.nn)}${scList("Vật tư nghi hỏng", t.vt)}${scList("Các bước xử lý", t.bc, true)}${scList("Lưu ý an toàn", t.at)}</div>`;
+  }
+  if (!SC_STATE.ma.trim() && !SC_STATE.tc && SC_STATE.hang !== "Chung") {
+    const list = DB.KHO_MA_LOI.filter(r => r[0] === loai && r[1] === SC_STATE.hang);
+    res = list.length ? `<div class="dcard"><h3 style="margin:0">Mã lỗi đã có: ${esc(SC_STATE.hang)} · ${esc(loai)}</h3><p class="muted" style="margin:4px 0 8px">Chạm vào mã để xem hướng xử lý, chọn triệu chứng hoặc nhập mã để lọc.</p>${list.map(r => `<div style="border-top:1px solid #E1E7E4;padding:8px 0;cursor:pointer" onclick="scPick('${esc(r[2])}')"><b>${esc(r[2])}</b> · ${esc(r[3])}</div>`).join("")}</div>` : `<div class="dcard muted">Chưa có mã lỗi nào của ${esc(SC_STATE.hang)} cho ${esc(loai)}. Chọn triệu chứng hoặc thêm mã từ sách hướng dẫn.</div>`;
+  }
+  if (!res) res = `<div class="dcard muted">Chọn loại thiết bị và triệu chứng, hoặc nhập mã lỗi để xem hướng dẫn.</div>`;
+  const opt = (arr, cur, first) => (first ? `<option value="">${first}</option>` : "") + arr.map(x => `<option value="${esc(x)}" ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("");
+  box.innerHTML = `
+  <div class="dcard" style="margin-bottom:14px"><div class="bthead"><div class="bttl"><span class="tico">${ICON.PHIEU_SUA_CHUA}</span><div><b>Hỗ trợ sửa chữa thiết bị</b><small class="muted">Chọn thiết bị và triệu chứng hoặc nhập mã lỗi để xem nguyên nhân, vật tư và các bước xử lý</small></div></div></div>
+    <div class="ckmeta" style="margin-top:12px">
+      <label>Loại thiết bị<select class="in" onchange="scSet('loai', this.value)">${opt(SC_LOAI, loai)}</select></label>
+      <label>Hãng sản xuất<select class="in" onchange="scSet('hang', this.value)">${opt(hangs, SC_STATE.hang)}</select></label>
+      <label>Triệu chứng<select class="in" onchange="scSet('tc', this.value)">${opt(tcs, SC_STATE.tc, "-- Chọn triệu chứng --")}</select></label>
+      <label>Mã lỗi (ghi đúng như trên màn hình)<input class="in" value="${esc(SC_STATE.ma)}" placeholder="Ví dụ: E3" onchange="scSet('ma', this.value)"></label>
+    </div>
+  </div>
+  <div id="scres">${res}</div>
+  <div class="dcard" style="margin-top:14px"><div class="bthead"><h3 style="margin:0">Kho mã lỗi theo hãng</h3><button class="btn" onclick="scToggleForm()">${SC_STATE.form ? "Đóng" : "+ Thêm mã lỗi"}</button></div>
+    ${SC_STATE.form ? `<div style="margin-top:12px" class="ckmeta">
+      <label>Loại thiết bị<select class="in" id="sc_f_loai">${opt(SC_LOAI, loai)}</select></label>
+      <label>Hãng<input class="in" id="sc_f_hang" placeholder="Ví dụ: Daikin"></label>
+      <label>Mã lỗi<input class="in" id="sc_f_ma" placeholder="Ghi đúng như hãng"></label>
+      <label>Ý nghĩa<input class="in" id="sc_f_ten"></label>
+      <label>Nguyên nhân (mỗi dòng một ý)<textarea class="in" id="sc_f_nn" rows="3"></textarea></label>
+      <label>Vật tư nghi hỏng (mỗi dòng một ý)<textarea class="in" id="sc_f_vt" rows="2"></textarea></label>
+      <label>Các bước xử lý (mỗi dòng một bước)<textarea class="in" id="sc_f_bc" rows="4"></textarea></label>
+      <label>Lưu ý an toàn (mỗi dòng một ý)<textarea class="in" id="sc_f_at" rows="2"></textarea></label>
+      <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="scSaveEntry()">Lưu mã lỗi</button></div></div>` : `<p class="note" style="margin:8px 0 0">Thêm mã lỗi từ sách hướng dẫn của hãng để tra cứu sau này.</p>`}
+  </div>`;
+}
+function scSet(k, v){ SC_STATE[k] = v; if (k === "loai") { SC_STATE.hang = "Chung"; SC_STATE.tc = ""; } scRender(); }
+function scPick(ma){ SC_STATE.ma = ma; scRender(); }
+function scToggleForm(){ SC_STATE.form = !SC_STATE.form; scRender(); }
+function scSaveEntry(){
+  if (!ROLES[user.role].edit) { showWarn("Tài khoản này không có quyền thêm mã lỗi."); return; }
+  const v = id => document.getElementById(id).value.trim();
+  if (!v("sc_f_hang") || !v("sc_f_ma")) { showWarn("Nhập hãng và mã lỗi."); return; }
+  DB.KHO_MA_LOI.push([v("sc_f_loai"), v("sc_f_hang"), v("sc_f_ma"), v("sc_f_ten"), v("sc_f_nn"), v("sc_f_vt"), v("sc_f_bc"), v("sc_f_at")]);
+  SC_STATE.form = false; SC_STATE.hang = v("sc_f_hang"); SC_STATE.loai = v("sc_f_loai"); render(); toast("Đã thêm mã lỗi vào kho");
+}
+const SC_SEEDS = [["Điều hoà", "Daikin", "A0", "Máy nén inverter bị khoá (motor lock)", "Máy nén inverter bị khoá\nĐấu dây sai", "Máy nén inverter\nDây nguồn và dây tín hiệu", "Kiểm tra đấu dây theo sơ đồ của hãng\nKiểm tra điện áp và dòng điện máy nén\nQuay thử máy nén xem có bị kẹt cơ khí không\nNếu máy nén kẹt, thay máy nén", "Ngắt nguồn trước khi kiểm tra dây.\nNguồn tham khảo: Daikin Error Code Search (A0)."], ["Điều hoà", "Daikin", "A1", "Bo mạch chính dàn lạnh lỗi", "Bo mạch chính dàn lạnh bị lỗi\nDây hoặc đầu nối bo mạch lỏng", "Bo mạch chính dàn lạnh", "Kiểm tra dây và đầu nối bo mạch, siết lại\nNếu bo mạch lỗi, thay bo mạch chính", "Ngắt nguồn trước khi mở vỏ.\nNguồn tham khảo: arlingtonairconditioningheating.com (A1)."], ["Điều hoà", "Daikin", "A4", "Bảo vệ chống đóng băng hoặc thiếu gas", "Bảo vệ chống đóng băng được kích hoạt hoặc bị lỗi\nGas không đủ mức", "Gas đúng loại theo nhãn máy\nCảm biến nhiệt độ nước/dàn lạnh", "Kiểm tra lọc gió và dàn lạnh, vệ sinh nếu bẩn\nKiểm tra rò rỉ gas, sửa điểm rò trước khi nạp\nNạp gas theo đúng khối lượng ghi trên nhãn máy\nKiểm tra cảm biến nhiệt độ nước", "Thu hồi gas đúng quy định khi sửa rò rỉ.\nNguồn tham khảo: arlingtonairconditioningheating.com (A4)."], ["Điều hoà", "Daikin", "H7", "Tín hiệu bất thường từ motor quạt dàn nóng", "Quạt dàn nóng hỏng\nBo mạch điều khiển quạt inverter lỗi\nDây tín hiệu bị đứt", "Motor quạt dàn nóng\nBo mạch inverter của quạt\nDây tín hiệu", "Kiểm tra quạt dàn nóng có quay tự do không\nKiểm tra dây tín hiệu\nKiểm tra bo mạch quạt inverter", "Ngắt nguồn trước khi làm việc gần quạt.\nNguồn tham khảo: mytour.vn (H7)."], ["Điều hoà", "Daikin", "H9", "Cảm biến nhiệt độ ngoài trời (R1T) hoặc bo mạch dàn nóng lỗi", "Cảm biến nhiệt độ ngoài trời (R1T) lỗi\nBo mạch dàn nóng lỗi\nĐầu nối cảm biến lỏng", "Cảm biến R1T\nBo mạch dàn nóng", "Kiểm tra đầu nối cảm biến\nĐo điện trở cảm biến và so với bảng tiêu chuẩn của hãng\nThay cảm biến hoặc bo mạch nếu không đạt", "Nguồn tham khảo: mytour.vn; vsctimes.com (H9)."], ["Điều hoà", "Daikin", "J2", "Đầu dò dòng điện hoặc bo mạch dàn nóng lỗi", "Đầu dò dòng điện (current sensor) lỗi\nBo mạch dàn nóng lỗi", "Đầu dò dòng điện\nBo mạch dàn nóng", "Kiểm tra đầu dò dòng điện và dây nối\nThay đầu dò hoặc bo mạch nếu lỗi", "Ngắt nguồn trước khi kiểm tra.\nNguồn tham khảo: mytour.vn (J2)."], ["UPS", "APC (Schneider)", "Battery needs replacement", "Ắc quy cần thay (hết tuổi thọ hoặc dung lượng dưới 50%)", "Ắc quy đã hết tuổi thọ\nDung lượng ắc quy dưới 50% so với định mức", "Ắc quy UPS đúng model", "Kiểm tra ngày sản xuất của ắc quy\nTự kiểm tra (Self Test) để xác nhận\nThay ắc quy nếu báo cần thay", "Ắc quy có điện áp cao, không đeo trang sức khi làm việc. Thu gom ắc quy cũ đúng quy định.\nNguồn tham khảo: productinfo.se.com; manualsonline.com."], ["UPS", "APC (Schneider)", "Battery Fault", "Một module ắc quy bị hỏng", "Một module ắc quy hỏng", "Module ắc quy", "Xác định module hỏng trên màn hình\nThay module ắc quy theo hướng dẫn thay thế", "Nguồn tham khảo: manualsonline.com (Battery Fault)."], ["UPS", "APC (Schneider)", "Disconnected Battery", "Ắc quy bị mất kết nối", "Cáp ắc quy lỏng hoặc chưa kết nối", "Cáp ắc quy", "Kiểm tra và siết chặt cáp ắc quy\nTự kiểm tra (Self Test) để UPS nhận đủ ắc quy", "Nguồn tham khảo: se.com (FAQ000266113)."], ["UPS", "APC (Schneider)", "Weak battery charge", "Ắc quy yếu sau khi mất điện", "Ắc quy yếu", "Ắc quy", "Sạc ắc quy ít nhất 4 giờ\nTự kiểm tra (Self Test)\nNếu vẫn lỗi sau khi sạc, thay ắc quy", "Nguồn tham khảo: se.com (FAQ000266113)."], ["UPS", "APC (Schneider)", "Battery temperature high", "Nhiệt độ ắc quy quá cao", "Thông gió phòng đặt UPS kém\nẮc quy hỏng hoặc quá nhiệt", "Ắc quy\nQuạt hoặc thông gió phòng", "Kiểm tra nhiệt độ ắc quy\nKiểm tra thông gió phòng đặt UPS\nThay ắc quy nếu quá nhiệt", "Nguồn tham khảo: productinfo.se.com (Battery temperature high)."], ["UPS", "APC (Schneider)", "Battery Charger Fault", "Bộ nạp ắc quy lỗi", "Bộ nạp ắc quy hỏng", "Bo mạch nạp hoặc bộ nạp ắc quy", "Liên hệ nhà cung cấp dịch vụ hoặc APC kỹ thuật", "Nguồn tham khảo: manualsonline.com (Battery Charger Fault)."], ["UPS", "APC (Schneider)", "Site Wiring Fault", "Lỗi đấu dây nguồn tại công trình", "Đấu dây nguồn vào sai (trung tính, tiếp địa)", "Dây nguồn và ổ cắm", "Kiểm tra đấu dây và tiếp địa tại công trình\nXem menu cấu hình UPS trong sách hướng dẫn", "Nguồn tham khảo: se.com (FAQ000266113)."]];
+SC_SEEDS.forEach(r => { if (!DB.KHO_MA_LOI.some(x => x[0] === r[0] && x[1] === r[1] && x[2] === r[2])) DB.KHO_MA_LOI.push(r); });
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -1074,7 +1213,7 @@ function renderNav(){
   document.getElementById("nav").innerHTML = visibleGroups().map(([g, names]) =>
     `<div class="grp"><div class="grp-t">${g}</div>${names.map(n =>
       `<button class="nav-i ${n === cur ? "on" : ""}" aria-current="${n === cur ? "page" : "false"}" onclick="pick('${n}')">
-        <span class="ni">${ICON[n] || ""}<span>${LABEL[n]}</span></span><b>${n === "LICH_BD" ? (lbRemind().length || "") : ["DASH", "OT_DASH", "PERM", "CKHT", "NS_TRUC", "NS_CHAM", "IMPORT", "KE_PM", "TQT"].includes(n) ? "" : DB[n].length}</b></button>`).join("")}</div>`).join("");
+        <span class="ni">${ICON[n] || ""}<span>${LABEL[n]}</span></span><b>${n === "LICH_BD" ? (lbRemind().length || "") : ["DASH", "OT_DASH", "PERM", "CKHT", "NS_TRUC", "NS_CHAM", "IMPORT", "KE_PM", "TQT", "SUA_CHUA"].includes(n) ? "" : DB[n].length}</b></button>`).join("")}</div>`).join("");
 }
 function pick(n){
   cur = n; q = ""; document.getElementById("q").value = "";
@@ -1882,9 +2021,21 @@ function render(){
   document.getElementById("kepm").style.display = "none";
   document.getElementById("dnnew").style.display = "none";
   document.getElementById("tqtbox").style.display = "none";
+  document.getElementById("scbox").style.display = "none";
   document.getElementById("hcExportBtn").style.display = cur === "HO_SO_HC" ? "" : "none";
   const nsPg = cur === "NS_TRUC" || cur === "NS_CHAM";
   document.getElementById("nsbox").style.display = nsPg ? "block" : "none";
+  if (cur === "SUA_CHUA") {
+    ["dash","perm","otdash","khosum","dnsum","ckht","lichbd","impbox","kepm","dnnew","tqtbox"].forEach(id => document.getElementById(id).style.display = "none");
+    document.querySelector(".actions").style.display = "none";
+    document.getElementById("kpis").style.display = "none";
+    document.querySelector(".panel").style.display = "none";
+    document.getElementById("scbox").style.display = "block";
+    document.getElementById("title").innerHTML = tIcon("SUA_CHUA") + "Hỗ trợ sửa chữa";
+    document.getElementById("sub").textContent = "Nguyên nhân, vật tư và các bước xử lý theo thiết bị";
+    renderNav(); scRender();
+    return;
+  }
   if (cur === "TQT") {
     ["dash","perm","otdash","khosum","dnsum","ckht","lichbd","impbox","kepm","dnnew"].forEach(id => document.getElementById(id).style.display = "none");
     document.querySelector(".actions").style.display = "none";
