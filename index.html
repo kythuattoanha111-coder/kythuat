@@ -584,6 +584,7 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .voice-btn{top:12px;right:12px;bottom:auto;padding:8px 12px;font-size:13px;z-index:80}
 }
 
+.voice-btn{touch-action:none;cursor:grab;user-select:none}
 </style>
 </head>
 <body>
@@ -957,8 +958,36 @@ function voiceInit(){
   if (document.getElementById("voiceBtn")) return;
   const b = document.createElement("button");
   b.id = "voiceBtn"; b.type = "button"; b.className = "voice-btn";
-  b.onclick = voiceToggle;
   document.body.appendChild(b);
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("massda-voice-pos") || "null"); } catch (e) { return null; } })();
+  if (saved) { b.style.left = saved.x + "px"; b.style.top = saved.y + "px"; b.style.right = "auto"; b.style.bottom = "auto"; }
+  let drag = null;
+  b.addEventListener("pointerdown", e => {
+    const r = b.getBoundingClientRect();
+    drag = {sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false};
+    b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    const w = b.offsetWidth, h = b.offsetHeight;
+    const x = Math.min(Math.max(0, drag.ox + dx), window.innerWidth - w);
+    const y = Math.min(Math.max(0, drag.oy + dy), window.innerHeight - h);
+    b.style.left = x + "px"; b.style.top = y + "px"; b.style.right = "auto"; b.style.bottom = "auto";
+  });
+  b.addEventListener("pointerup", e => {
+    if (!drag) return;
+    const moved = drag.moved; drag = null;
+    try { b.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (moved) {
+      localStorage.setItem("massda-voice-pos", JSON.stringify({x: parseInt(b.style.left, 10), y: parseInt(b.style.top, 10)}));
+      b.dataset.dragged = "1";
+    } else {
+      voiceToggle();
+    }
+  });
   document.addEventListener("focusin", e => { if (voice.on && voiceIsField(e.target)) voiceStart(e.target); }, true);
   document.addEventListener("click", e => { if (voice.on && voiceIsField(e.target) && !voice.listening) voiceStart(e.target); }, true);
   voiceUpdateBtn();
