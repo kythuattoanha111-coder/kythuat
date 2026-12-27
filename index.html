@@ -585,6 +585,20 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 }
 
 .voice-btn{touch-action:none;cursor:grab;user-select:none}
+/* Menu điện thoại: một cột, kéo xuống để chọn mục */
+@media (max-width:860px){
+  #nav{display:block!important;grid-template-columns:none!important;columns:1!important}
+  #nav .grp{display:block!important;width:100%}
+  #nav .nav-i{display:flex!important;width:100%;margin-bottom:4px;grid-column:auto!important}
+  aside.side{overflow-x:hidden!important;overflow-y:auto!important;flex-direction:column!important;flex-wrap:nowrap!important;height:100%!important;align-items:stretch}
+  aside.side > *{flex:0 0 auto}
+  #nav{flex:1 1 auto;min-height:0;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+}
+
+/* Khung cho từng nhóm mục trong menu */
+#nav .grp{border:1.5px solid #CFE3E0;border-radius:16px;padding:8px 6px 6px;margin:0 0 12px;background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(15,127,134,.06)}
+#nav .grp .grp-t{margin:2px 6px 6px;padding:0 0 4px;border-bottom:1px solid #CFE3E0}
+
 </style>
 </head>
 <body>
@@ -1221,6 +1235,67 @@ function scSaveEntry(){
 }
 const SC_SEEDS = [["Điều hoà", "Daikin", "A0", "Máy nén inverter bị khoá (motor lock)", "Máy nén inverter bị khoá\nĐấu dây sai", "Máy nén inverter\nDây nguồn và dây tín hiệu", "Kiểm tra đấu dây theo sơ đồ của hãng\nKiểm tra điện áp và dòng điện máy nén\nQuay thử máy nén xem có bị kẹt cơ khí không\nNếu máy nén kẹt, thay máy nén", "Ngắt nguồn trước khi kiểm tra dây.\nNguồn tham khảo: Daikin Error Code Search (A0)."], ["Điều hoà", "Daikin", "A1", "Bo mạch chính dàn lạnh lỗi", "Bo mạch chính dàn lạnh bị lỗi\nDây hoặc đầu nối bo mạch lỏng", "Bo mạch chính dàn lạnh", "Kiểm tra dây và đầu nối bo mạch, siết lại\nNếu bo mạch lỗi, thay bo mạch chính", "Ngắt nguồn trước khi mở vỏ.\nNguồn tham khảo: arlingtonairconditioningheating.com (A1)."], ["Điều hoà", "Daikin", "A4", "Bảo vệ chống đóng băng hoặc thiếu gas", "Bảo vệ chống đóng băng được kích hoạt hoặc bị lỗi\nGas không đủ mức", "Gas đúng loại theo nhãn máy\nCảm biến nhiệt độ nước/dàn lạnh", "Kiểm tra lọc gió và dàn lạnh, vệ sinh nếu bẩn\nKiểm tra rò rỉ gas, sửa điểm rò trước khi nạp\nNạp gas theo đúng khối lượng ghi trên nhãn máy\nKiểm tra cảm biến nhiệt độ nước", "Thu hồi gas đúng quy định khi sửa rò rỉ.\nNguồn tham khảo: arlingtonairconditioningheating.com (A4)."], ["Điều hoà", "Daikin", "H7", "Tín hiệu bất thường từ motor quạt dàn nóng", "Quạt dàn nóng hỏng\nBo mạch điều khiển quạt inverter lỗi\nDây tín hiệu bị đứt", "Motor quạt dàn nóng\nBo mạch inverter của quạt\nDây tín hiệu", "Kiểm tra quạt dàn nóng có quay tự do không\nKiểm tra dây tín hiệu\nKiểm tra bo mạch quạt inverter", "Ngắt nguồn trước khi làm việc gần quạt.\nNguồn tham khảo: mytour.vn (H7)."], ["Điều hoà", "Daikin", "H9", "Cảm biến nhiệt độ ngoài trời (R1T) hoặc bo mạch dàn nóng lỗi", "Cảm biến nhiệt độ ngoài trời (R1T) lỗi\nBo mạch dàn nóng lỗi\nĐầu nối cảm biến lỏng", "Cảm biến R1T\nBo mạch dàn nóng", "Kiểm tra đầu nối cảm biến\nĐo điện trở cảm biến và so với bảng tiêu chuẩn của hãng\nThay cảm biến hoặc bo mạch nếu không đạt", "Nguồn tham khảo: mytour.vn; vsctimes.com (H9)."], ["Điều hoà", "Daikin", "J2", "Đầu dò dòng điện hoặc bo mạch dàn nóng lỗi", "Đầu dò dòng điện (current sensor) lỗi\nBo mạch dàn nóng lỗi", "Đầu dò dòng điện\nBo mạch dàn nóng", "Kiểm tra đầu dò dòng điện và dây nối\nThay đầu dò hoặc bo mạch nếu lỗi", "Ngắt nguồn trước khi kiểm tra.\nNguồn tham khảo: mytour.vn (J2)."], ["UPS", "APC (Schneider)", "Battery needs replacement", "Ắc quy cần thay (hết tuổi thọ hoặc dung lượng dưới 50%)", "Ắc quy đã hết tuổi thọ\nDung lượng ắc quy dưới 50% so với định mức", "Ắc quy UPS đúng model", "Kiểm tra ngày sản xuất của ắc quy\nTự kiểm tra (Self Test) để xác nhận\nThay ắc quy nếu báo cần thay", "Ắc quy có điện áp cao, không đeo trang sức khi làm việc. Thu gom ắc quy cũ đúng quy định.\nNguồn tham khảo: productinfo.se.com; manualsonline.com."], ["UPS", "APC (Schneider)", "Battery Fault", "Một module ắc quy bị hỏng", "Một module ắc quy hỏng", "Module ắc quy", "Xác định module hỏng trên màn hình\nThay module ắc quy theo hướng dẫn thay thế", "Nguồn tham khảo: manualsonline.com (Battery Fault)."], ["UPS", "APC (Schneider)", "Disconnected Battery", "Ắc quy bị mất kết nối", "Cáp ắc quy lỏng hoặc chưa kết nối", "Cáp ắc quy", "Kiểm tra và siết chặt cáp ắc quy\nTự kiểm tra (Self Test) để UPS nhận đủ ắc quy", "Nguồn tham khảo: se.com (FAQ000266113)."], ["UPS", "APC (Schneider)", "Weak battery charge", "Ắc quy yếu sau khi mất điện", "Ắc quy yếu", "Ắc quy", "Sạc ắc quy ít nhất 4 giờ\nTự kiểm tra (Self Test)\nNếu vẫn lỗi sau khi sạc, thay ắc quy", "Nguồn tham khảo: se.com (FAQ000266113)."], ["UPS", "APC (Schneider)", "Battery temperature high", "Nhiệt độ ắc quy quá cao", "Thông gió phòng đặt UPS kém\nẮc quy hỏng hoặc quá nhiệt", "Ắc quy\nQuạt hoặc thông gió phòng", "Kiểm tra nhiệt độ ắc quy\nKiểm tra thông gió phòng đặt UPS\nThay ắc quy nếu quá nhiệt", "Nguồn tham khảo: productinfo.se.com (Battery temperature high)."], ["UPS", "APC (Schneider)", "Battery Charger Fault", "Bộ nạp ắc quy lỗi", "Bộ nạp ắc quy hỏng", "Bo mạch nạp hoặc bộ nạp ắc quy", "Liên hệ nhà cung cấp dịch vụ hoặc APC kỹ thuật", "Nguồn tham khảo: manualsonline.com (Battery Charger Fault)."], ["UPS", "APC (Schneider)", "Site Wiring Fault", "Lỗi đấu dây nguồn tại công trình", "Đấu dây nguồn vào sai (trung tính, tiếp địa)", "Dây nguồn và ổ cắm", "Kiểm tra đấu dây và tiếp địa tại công trình\nXem menu cấu hình UPS trong sách hướng dẫn", "Nguồn tham khảo: se.com (FAQ000266113)."]];
 SC_SEEDS.forEach(r => { if (!DB.KHO_MA_LOI.some(x => x[0] === r[0] && x[1] === r[1] && x[2] === r[2])) DB.KHO_MA_LOI.push(r); });
+function upCfg(){
+  try { const c = JSON.parse(localStorage.getItem("massda-up-cfg") || "null"); if (c) return Object.assign({repo: "kythuattoanha111-coder/kythuat", tok: "", ver: "v2.2"}, c); } catch (e) {}
+  return {repo: "kythuattoanha111-coder/kythuat", tok: "", ver: "v2.2"};
+}
+function upSaveCfg(){
+  const v = id => (document.getElementById(id) || {value: ""}).value.trim();
+  try { localStorage.setItem("massda-up-cfg", JSON.stringify({repo: v("up_repo") || upCfg().repo, tok: v("up_tok") || upCfg().tok, ver: v("up_ver") || upCfg().ver})); } catch (e) {}
+}
+function upCardHtml(){
+  if (!ROLES[user.role].admin) return "";
+  const c = upCfg();
+  return `<div class="dcard" style="margin-bottom:14px"><h3>Cập nhật phần mềm lên Git</h3>
+    <p class="note" style="margin:0 0 10px">Chỉ quản trị. App sao lưu dữ liệu, rồi đẩy file index.html mới lên GitHub. Netlify tự triển khai sau 1 đến 2 phút. Token chỉ lưu trên máy này.</p>
+    <div class="ckmeta">
+      <label>Token GitHub<input class="in" type="password" id="up_tok" value="${esc(c.tok)}" placeholder="github_pat_... hoặc ghp_..."></label>
+      <label>Kho (chủ sở hữu/tên kho)<input class="in" id="up_repo" value="${esc(c.repo)}"></label>
+      <label>Phiên bản mới<input class="in" id="up_ver" value="${esc(c.ver)}" placeholder="v2.2"></label>
+      <label>File index.html mới<input class="in" type="file" id="up_file" accept=".html,text/html"></label>
+    </div>
+    <div style="margin-top:10px"><button class="btn primary" onclick="upRun()">Sao lưu rồi cập nhật lên Git</button></div>
+  </div>`;
+}
+async function upRun(){
+  if (!ROLES[user.role].admin) { showWarn("Chỉ quản trị được cập nhật."); return; }
+  upSaveCfg();
+  const c = upCfg();
+  if (!c.tok) { showWarn("Nhập token GitHub."); return; }
+  if (!/^[^/]+\/[^/]+$/.test(c.repo)) { showWarn("Kho phải có dạng chủ-sở-hữu/tên-kho."); return; }
+  const f = document.getElementById("up_file").files[0];
+  if (!f) { showWarn("Chọn file index.html mới."); return; }
+  if (!confirm("Sẽ sao lưu dữ liệu rồi đẩy phiên bản " + c.ver + " lên GitHub. Tiếp tục?")) return;
+  await bkExport();
+  const headers = {Authorization: "token " + c.tok, Accept: "application/vnd.github+json"};
+  try {
+    let text = await f.text();
+    if (!/const APP_VERSION = "[^"]*";/.test(text)) throw new Error("File không đúng: thiếu khai báo phiên bản.");
+    text = text.replace(/const APP_VERSION = "[^"]*";/, 'const APP_VERSION = "' + c.ver + '";');
+    const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html?ref=main", {headers});
+    if (!g.ok) throw new Error("Không đọc được index.html trên GitHub (mã " + g.status + "). Kiểm tra token và tên kho.");
+    const j = await g.json();
+    const b64 = btoa(unescape(encodeURIComponent(text)));
+    const p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html", {
+      method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, headers),
+      body: JSON.stringify({message: "Cap nhat " + c.ver, content: b64, sha: j.sha, branch: "main"})
+    });
+    if (!p.ok) throw new Error("Đẩy lên GitHub thất bại (mã " + p.status + ").");
+    toast("Đã đẩy " + c.ver + " lên GitHub. Netlify cập nhật sau 1 đến 2 phút.");
+  } catch (e) { showWarn(e.message); }
+}
+function schemaMigrate(){
+  let sch = {};
+  try { sch = JSON.parse(localStorage.getItem("massda-schema") || "{}"); } catch (e) {}
+  SHEETS.forEach(s => {
+    const cur = s.c.length, old = sch[s.n];
+    if (Array.isArray(DB[s.n]) && Array.isArray(old) && old.length < cur) {
+      DB[s.n].forEach(r => { while (r.length < cur) r.push(""); });
+    }
+    sch[s.n] = s.c.slice();
+  });
+  try { localStorage.setItem("massda-schema", JSON.stringify(sch)); } catch (e) {}
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -2040,7 +2115,7 @@ function renderKhoSum0(){
      <table><thead><tr><th>Vật tư</th><th>Tồn đầu</th><th>Nhập</th><th>Xuất</th><th>Tồn cuối</th><th>Trạng thái</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function render(){
-  if (!bk.checked) { bk.checked = true; bkAutoSnapshot(); }
+  if (!bk.checked) { bk.checked = true; bkAutoSnapshot(); schemaMigrate(); }
   recalcStock();
   renderMenuBox();
   mbAccount();
@@ -2322,7 +2397,7 @@ function field(s, j, v){
 function openForm(i){
   if (i >= 0 && !ROLES[user.role].edit) return;
   editIdx = i;
-  const s = curS(), row = i >= 0 ? DB[cur][i] : (cur === "PHIEU_SUA_CHUA" ? phieuDefaults() : cur === "CHECKLIST" ? [nextCL()] : cur === "BAN_GIAO_CA" ? [bgDefaults()] : cur === "GIAM_SAT_THI_CONG" ? [nextMTC()] : cur === "OT_DIEU_HOA" ? ["", "", "Toà nhà 5 tầng - Tầng 5 - Phòng họp"] : []);
+  const s = curS(), row = i >= 0 ? DB[cur][i] : (cur === "PHIEU_SUA_CHUA" ? phieuDefaults() : cur === "CHECKLIST" ? [nextCL()] : cur === "BAN_GIAO_CA" ? bgDefaults() : cur === "GIAM_SAT_THI_CONG" ? [nextMTC()] : cur === "OT_DIEU_HOA" ? ["", "", "Toà nhà 5 tầng - Tầng 5 - Phòng họp"] : []);
   document.getElementById("dtitle").textContent = i >= 0 ? "Sửa bản ghi" : "Bản ghi mới";
   document.getElementById("dsub").textContent = LABEL[cur];
   document.getElementById("form").innerHTML =
@@ -4121,7 +4196,7 @@ function renderPerm(){
     <td>${a.sheets ? a.sheets.length + " bảng" : "Tất cả"}</td>
     <td><button class="btn" style="padding:4px 10px" onclick="openPerm(${i})">Sửa</button></td></tr>`).join("");
   document.getElementById("perm").innerHTML =
-    `${bkCardHtml()}<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn primary" onclick="openPerm(-1)">Thêm tài khoản</button></div>
+    `${bkCardHtml()}${upCardHtml()}<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn primary" onclick="openPerm(-1)">Thêm tài khoản</button></div>
      <div class="panel"><div class="scroll"><table><thead><tr>
        <th>Tên đăng nhập</th><th>Họ tên</th><th>Nhóm quyền</th><th>Tổng quan</th><th>Sửa</th><th>Xoá</th><th>Phân quyền</th><th>Bảng xem được</th><th></th>
      </tr></thead><tbody>${rows}</tbody></table></div></div>
@@ -4346,6 +4421,18 @@ try {
 } catch (e) {}
 syncRoles();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+/* Ẩn chữ "undefined" trên mọi màn hình */
+function scrubUndefined(){
+  const root = document.getElementById("app") || document.body;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) { if (n.nodeValue && n.nodeValue.indexOf("undefined") >= 0) n.nodeValue = n.nodeValue.replace(/undefined/g, ""); }
+  root.querySelectorAll("input,textarea").forEach(el => { if (el.value === "undefined") el.value = ""; });
+  root.querySelectorAll("[title],[placeholder]").forEach(el => { ["title","placeholder"].forEach(a => { if (el.getAttribute(a) === "undefined") el.setAttribute(a, ""); }); });
+}
+const __renderBase = render;
+render = function(){ __renderBase(); scrubUndefined(); };
 </script>
 </body>
 </html>
