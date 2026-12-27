@@ -1007,7 +1007,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v2.2";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -4392,6 +4392,7 @@ function login(e){
   const f = new FormData(e.target), a = USERS.find(x => x.u === f.get("u"));
   if (!a || a.pw !== f.get("p")) { document.getElementById("lerr").textContent = "Sai tên đăng nhập hoặc mật khẩu."; return; }
   user = {name: a.name, role: a.u, admin: !!a.admin};
+  sessionTouch();
   e.target.reset();
   document.getElementById("lerr").textContent = "";
   startApp();
@@ -4404,7 +4405,7 @@ function startApp(){
   render();
 }
 function logout(){
-  user = null; closeForm();
+  user = null; closeForm(); try { localStorage.removeItem("massda-session"); } catch (e) {}
   document.getElementById("app").style.display = "none";
   document.getElementById("login").style.display = "flex";
   document.querySelector("#login input[name=p]").value = "";
@@ -4432,7 +4433,21 @@ function scrubUndefined(){
   root.querySelectorAll("[title],[placeholder]").forEach(el => { ["title","placeholder"].forEach(a => { if (el.getAttribute(a) === "undefined") el.setAttribute(a, ""); }); });
 }
 const __renderBase = render;
-render = function(){ __renderBase(); scrubUndefined(); };
+render = function(){ __renderBase(); scrubUndefined(); sessionTouch(); };
+
+/* Giữ phiên đăng nhập khi chuyển app trên điện thoại (hết hạn sau 15 phút không dùng) */
+function sessionTouch(){ if (user) { try { localStorage.setItem("massda-session", JSON.stringify({u: user.role, t: Date.now()})); } catch (e) {} } }
+function sessionRestore(){
+  try {
+    const s = JSON.parse(localStorage.getItem("massda-session") || "null");
+    if (!s || Date.now() - s.t > 15 * 60 * 1000) return;
+    const a = USERS.find(x => x.u === s.u);
+    if (!a) return;
+    user = {name: a.name, role: a.u, admin: !!a.admin};
+    startApp();
+  } catch (e) {}
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sessionRestore); else sessionRestore();
 </script>
 </body>
 </html>
