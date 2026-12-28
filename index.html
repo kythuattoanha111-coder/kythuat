@@ -1017,7 +1017,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.2";
+const APP_VERSION = "v2.3";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -1282,15 +1282,24 @@ async function upRun(){
     let text = await f.text();
     if (!/const APP_VERSION = "[^"]*";/.test(text)) throw new Error("File không đúng: thiếu khai báo phiên bản.");
     text = text.replace(/const APP_VERSION = "[^"]*";/, 'const APP_VERSION = "' + c.ver + '";');
-    const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html?ref=main", {headers});
-    if (!g.ok) throw new Error("Không đọc được index.html trên GitHub (mã " + g.status + "). Kiểm tra token và tên kho.");
-    const j = await g.json();
-    const b64 = btoa(unescape(encodeURIComponent(text)));
-    const p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html", {
-      method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, headers),
-      body: JSON.stringify({message: "Cap nhat " + c.ver, content: b64, sha: j.sha, branch: "main"})
-    });
-    if (!p.ok) throw new Error("Đẩy lên GitHub thất bại (mã " + p.status + ").");
+    let p = null, lastCode = 0;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html?ref=main", {headers});
+      if (!g.ok) throw new Error("Không đọc được index.html trên GitHub (mã " + g.status + "). Kiểm tra token và tên kho.");
+      const j = await g.json();
+      const b64 = btoa(unescape(encodeURIComponent(text)));
+      p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html", {
+        method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, headers),
+        body: JSON.stringify({message: "Cap nhat " + c.ver, content: b64, sha: j.sha, branch: "main"})
+      });
+      lastCode = p.status;
+      if (p.ok || p.status !== 409) break;
+      await new Promise(r => setTimeout(r, 800));
+    }
+    if (!p.ok) {
+      if (lastCode === 409) throw new Error("Xung đột (409): file trên GitHub vừa bị thay đổi, đã thử lại 3 lần nhưng chưa được. Hãy bấm lại sau vài giây; nếu vẫn lỗi, kiểm tra xem có ai vừa đẩy lên không.");
+      throw new Error("Đẩy lên GitHub thất bại (mã " + lastCode + ").");
+    }
     toast("Đã đẩy " + c.ver + " lên GitHub. Netlify cập nhật sau 1 đến 2 phút.");
   } catch (e) { showWarn(e.message); }
 }
