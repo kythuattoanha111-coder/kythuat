@@ -3697,7 +3697,7 @@ async function gdSend(payload){
     return await r.json();
   } catch (e) {
     // Trình duyệt chặn kết nối trực tiếp (CORS): gửi qua máy chủ trung gian trên Netlify
-    const r = await fetch("/.netlify/functions/upload", {method: "POST", headers: {"Content-Type": "application/json"},
+    const r = await fetch((location.hostname.endsWith(".pages.dev") ? "/api/upload" : "/.netlify/functions/upload"), {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({url: gdCfg.url, payload})});
     return await r.json();
   }
