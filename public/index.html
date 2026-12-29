@@ -1023,7 +1023,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.5";
+const APP_VERSION = "v2.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -4831,6 +4831,7 @@ const __renderBase = render;
 render = function(){ __renderBase(); scrubUndefined(); sessionTouch(); const oi = document.getElementById("otImp"); if (oi) oi.innerHTML = cur === "OT_DIEU_HOA" ? otImpBtns() : ""; };
 
 
+let user = null; // người đang đăng nhập (khai báo trước khi dùng)
 /* ===== Dữ liệu dùng chung trên Cloudflare D1 (bắt buộc có mạng) ===== */
 const CLOUD = {ready: false, snap: {}, timer: null};
 function cloudWait(html){
