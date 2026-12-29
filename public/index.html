@@ -4830,6 +4830,63 @@ function scrubUndefined(){
 const __renderBase = render;
 render = function(){ __renderBase(); scrubUndefined(); sessionTouch(); const oi = document.getElementById("otImp"); if (oi) oi.innerHTML = cur === "OT_DIEU_HOA" ? otImpBtns() : ""; };
 
+
+/* ===== Dữ liệu dùng chung trên Cloudflare D1 (bắt buộc có mạng) ===== */
+const CLOUD = {ready: false, snap: {}, timer: null};
+function cloudWait(html){
+  let o = document.getElementById("cloudWait");
+  if (!o) { o = document.createElement("div"); o.id = "cloudWait"; o.style.cssText = "position:fixed;inset:0;background:#E9EEF1;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:16px;color:#1F2A37"; document.body.appendChild(o); }
+  o.innerHTML = html || "Đang tải dữ liệu từ máy chủ...";
+}
+function cloudHide(){ const o = document.getElementById("cloudWait"); if (o) o.remove(); }
+function cloudKeys(){
+  const out = {USERS: JSON.stringify(USERS)};
+  Object.keys(DB).forEach(k => { out["DB:" + k] = JSON.stringify(DB[k]); });
+  return out;
+}
+async function cloudLoad(){
+  cloudWait();
+  try {
+    const r = await fetch("/api/data", {headers: {"X-Massda": "1"}});
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.message || ("HTTP " + r.status));
+    const rows = j.rows || [];
+    rows.forEach(x => {
+      try {
+        const val = JSON.parse(x.v);
+        if (x.k === "USERS") USERS.splice(0, USERS.length, ...val);
+        else if (x.k.indexOf("DB:") === 0) DB[x.k.slice(3)] = val;
+        CLOUD.snap[x.k] = x.v;
+      } catch (e) {}
+    });
+    CLOUD.ready = true;
+    cloudHide();
+    render();
+    if (!rows.length) cloudSchedule();
+  } catch (e) {
+    cloudWait('<div><b>Không kết nối được máy chủ dữ liệu.</b><br>App cần có mạng để làm việc.<br><small>' + String(e.message || e) + '</small><br><br><button class="btn primary" onclick="cloudLoad()">Thử lại</button></div>');
+  }
+}
+async function cloudSave(){
+  if (!CLOUD.ready) return;
+  const cur = cloudKeys();
+  const changed = Object.keys(cur).filter(k => CLOUD.snap[k] !== cur[k]);
+  try {
+    for (const k of changed) {
+      const r = await fetch("/api/data", {method: "POST", headers: {"Content-Type": "application/json", "X-Massda": "1"}, body: JSON.stringify({k: k, v: cur[k]})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.message || ("HTTP " + r.status));
+      CLOUD.snap[k] = cur[k];
+    }
+  } catch (e) {
+    showWarn("Chưa lưu được lên máy chủ (" + (e.message || e) + "). App sẽ thử lại sau 5 giây.");
+    clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudSave, 5000);
+  }
+}
+function cloudSchedule(){ clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudSave, 1200); }
+const __renderCloudBase = render;
+render = function(){ if (!CLOUD.ready) return; __renderCloudBase(); cloudSchedule(); };
+cloudLoad();
 /* Giữ phiên đăng nhập khi chuyển app trên điện thoại (hết hạn sau 15 phút không dùng) */
 function sessionTouch(){ if (user) { try { localStorage.setItem("massda-session", JSON.stringify({u: user.role, t: Date.now()})); } catch (e) {} } }
 function sessionRestore(){
