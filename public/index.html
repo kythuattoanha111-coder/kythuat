@@ -608,6 +608,12 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .top{margin-left:-14px;margin-right:-14px;width:calc(100% + 28px)}
 }
 
+.gt-fam{margin:12px 0 4px;padding:6px 10px;background:#E6F4F1;border-radius:10px;color:#0B5E57;font-size:14px}
+/* Từ giờ / Đến giờ xuống dòng riêng, không bị ẩn */
+.gt-sub{white-space:normal!important;overflow:visible!important;height:auto!important;min-height:0!important}
+.gt-sub small{display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:11px!important;line-height:1.35!important;margin-top:2px}
+.gt-row{height:auto!important;min-height:44px}
+
 </style>
 </head>
 <body>
@@ -1017,7 +1023,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.4";
+const APP_VERSION = "v2.5";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -4325,20 +4331,27 @@ function ganttHtml(rows, locs, locOf, iS, start, days, span){
     return `<div class="gt-d ${w === 0 ? "cn" : ""}" style="width:${100 / days}%"><b>${d}</b><small>${WDN[w]}</small></div>`;
   }).join("");
   let body = "";
-  locs.forEach(k => {
+  const famOf = k => { const m = /khoang\s*(\d+)/i.exec(String(k || "")); return m ? "Khoang " + m[1] : "Vị trí khác"; };
+  const famList = [...new Set(locs.map(famOf))].sort();
+  famList.forEach(f => {
+    const subs = locs.filter(k => famOf(k) === f);
+    let fam = "";
+    subs.forEach(k => {
     const items = rows.filter(x => locOf(x) === k).sort((a, b) => a.s - b.s);
     if (!items.length) return;
     const s0 = Math.min(...items.map(x => x.s)), e0 = Math.max(...items.map(x => x.e));
     const a0 = Math.max(s0, start), b0 = Math.min(e0, start + span);
-    body += `<div class="gt-grp"><div class="gt-l"><span class="gt-caret">▾</span><b>${esc(k)}</b><small> · ${items.length} ca</small></div>
+    fam += `<div class="gt-grp"><div class="gt-l"><span class="gt-caret">▾</span><b>${esc(k)}</b><small> · ${items.length} ca</small></div>
       <div class="gt-r" style="${gridBg}">${todayLine}<div class="gt-sum" style="left:${pct(a0)}%;width:${Math.max(pct(b0) - pct(a0), 0.5)}%"></div></div></div>`;
     items.forEach(x => {
       const st = x.r[iS] || "", col = tone(st) === "ok" ? "#17703A" : "#A4560A";
       const a = Math.max(x.s, start), b = Math.min(x.e, start + span);
-      body += `<div class="gt-row"><div class="gt-l gt-sub"><b>${esc(x.r[9] || "Chưa có ticket")}</b><small>${esc(x.r[0].slice(0, 10))} ${esc(x.r[0].slice(11))}–${esc(x.r[1].slice(11))} · ${num(x.r[3])} giờ</small></div>
+      fam += `<div class="gt-row"><div class="gt-l gt-sub"><b>${esc(x.r[2] || "Chưa rõ")}</b><small>Từ giờ: ${esc(x.r[0])} · Đến giờ: ${esc(x.r[1])}</small></div>
         
         <div class="gt-r" style="${gridBg}">${todayLine}<div class="gt-bar" style="left:${pct(a)}%;width:${Math.max(pct(b) - pct(a), 0.4)}%;background:${col}" title="${esc(x.r[0] + " → " + x.r[1])}"></div></div></div>`;
     });
+    });
+    if (fam) body += `<div class="gt-fam"><b>${esc(f)}</b></div>` + fam;
   });
   return `<div class="gt-wrap"><div class="gt-in">
     <div class="gt-row gt-head"><div class="gt-l">Thông tin ticket</div><div class="gt-r gt-days">${head}</div></div>
