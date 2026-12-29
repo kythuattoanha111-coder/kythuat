@@ -1017,7 +1017,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.3";
+const APP_VERSION = "v2.4";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -1462,44 +1462,41 @@ function otValues(p){
 function otParseOcr(text){
   const t = String(text || "").replace(/\r/g, "");
   const lines = t.split("\n").map(s => s.replace(/\t/g, " ").trim());
-  const LABEL = /^(request type|area\/floor\/seat|from time|to time|approver|department|project code|ot members|other information|attachment)\b/i;
-  const JUNK = /^(reassign|reply|forward|dear |this email|has created|ssc|to\b|fri |thu |mon |tue |wed |sat |sun |\d+\s*$|translate|never translate|subject|from:|sent:)/i;
+  const LABEL_WORD = /^(request type|area\/floor\/seat|from time|to time|approver|department|project code|ot members|other information|attachment)\b/i;
+  const JUNK = /^(reassign|reply|forward|dear\b|this email|has created|ssc|to\b|fri\b|thu\b|mon\b|tue\b|wed\b|sat\b|sun\b|translate|never translate|subject|from:|sent:|ticket\b|sscc|vi \w+ \w+ has created|booking air)/i;
   const DT = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(\d{1,2})[:.](\d{2})/g;
-  // Tất cả ngày giờ trong nội dung, sắp theo thời gian: bắt đầu = sớm nhất, kết thúc = muộn nhất
-  const dts = []; let mm; const src = t;
-  while ((mm = DT.exec(src)) !== null) {
+  const dts = []; let mm;
+  while ((mm = DT.exec(t)) !== null) {
     const d = new Date(+mm[3], +mm[1] - 1, +mm[2], +mm[4], +mm[5]);
     if (!isNaN(d.getTime())) dts.push({d, s: otDateFromParts(mm[1], mm[2], mm[3]) + " " + mm[4].padStart(2, "0") + ":" + mm[5]});
   }
   dts.sort((a, b) => a.d - b.d);
   const start = dts.length ? dts[0].s : "";
   const end = dts.length > 1 ? dts[dts.length - 1].s : "";
-  // Giá trị đứng cùng dòng với nhãn (copy kiểu bảng)
-  const inline = label => {
-    const re = new RegExp("^" + label + "\\s*[:|]?\\s*(.+)$", "i");
-    for (const ln of lines) { const m = re.exec(ln); if (m) { const v = m[1].replace(/\(.*?\)/g, "").trim(); if (v && !LABEL.test(v) && !/^\d{1,2}[\/.-]\d{1,2}/.test(v)) return v; } }
-    return "";
-  };
-  let area = inline("Area\\/Floor\\/Seat"), dept = inline("Department"), approver = inline("Approver"), project = inline("Project Code");
-  let members = "";
-  const mLine = lines.find(ln => /^ot members/i.test(ln) && /\d+/.test(ln));
-  if (mLine) members = (mLine.match(/(\d+)\s*$/) || [""])[0];
-  // Nếu copy theo cột (nhãn một khối, giá trị một khối): lấy giá trị theo thứ tự
-  const colMode = [area, dept, approver, project].some(v => v === "" || LABEL.test(v));
-  if (colMode) {
-    let st = lines.findIndex(ln => /^attachment\b/i.test(ln));
-    if (st < 0) st = 0; else st += 1;
-    const vals = lines.slice(st).filter(ln => ln && !LABEL.test(ln) && !JUNK.test(ln) && !/\(mm|hh:mm\)/i.test(ln) && !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(ln) && !/^\d+$/.test(ln));
-    const cols = vals.filter(v => /[A-Za-zÀ-ỹ]/.test(v) || /\d/.test(v));
-    area = cols[0] || ""; dept = cols[1] || ""; approver = cols[2] || ""; project = cols[3] || "";
-    if (!members) members = (lines.find(ln => /^\d+$/.test(ln) && +ln > 0 && +ln < 1000) || "");
-  }
+  // Gom giá trị: bỏ phần nhãn ở đầu dòng nếu copy kiểu cùng dòng
+  const cands = [];
+  lines.forEach(ln => {
+    if (!ln) return;
+    let v = ln.replace(/^(area\/floor\/seat|department|approver|project code|ot members|other information|attachment|request type|from time|to time)\s*[:|]?\s*(\((mm|dd)[^)]*\))?\s*/i, "").replace(/\((mm|hh)[^)]*\)/ig, "").trim();
+    if (!v || LABEL_WORD.test(v) || JUNK.test(v) || /has created|with details|as follow|ticket \d/i.test(v)) return;
+    if (/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(v)) return;
+    if (/^(hh:mm|dd\/mm|mm\/dd)/i.test(v)) return;
+    cands.push(v);
+  });
+  const uniq = [...new Set(cands)];
+  const dept = uniq.find(v => /^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+$/.test(v)) || "";
+  const project = uniq.find(v => /\b20\d{2}\b/.test(v) && !/ - /.test(v) && v !== dept) || "";
+  const approver = uniq.find(v => v !== dept && v !== project && (/ - /.test(v) || (/^[\p{L} .-]+$/u.test(v) && v.split(/\s+/).length >= 2))) || "";
+  const members = (uniq.find(v => /^\d{1,3}$/.test(v) && +v > 0) || "");
+  const rest = uniq.filter(v => v !== dept && v !== project && v !== approver && v !== members && !/^\d+$/.test(v) && !/booking/i.test(v));
+  const area = rest.find(v => /khoang|khoảng|tầng|tang|khu|phòng|phong|nice|floor|seat|kế toán|ke toan/i.test(v)) || rest[0] || "";
   const tk = /Ticket\s*(\d{5,})/i.exec(t);
   const cr = /([^\n:]+?)\s+has created/i.exec(t);
+  const rq = /Booking Air Conditioner[^\n,]*/i.exec(t);
   return {
     ticket: tk ? tk[1] : "",
     creator: cr ? cr[1].replace(/[\[\]<>]/g, "").trim() : "",
-    reqType: inline("Request type") || (/Booking Air Conditioner[^\n]*/i.exec(t) || [""])[0].trim(),
+    reqType: rq ? rq[0].trim() : "",
     area, start, end, approver, dept, project, members,
     other: "", note: ""
   };
