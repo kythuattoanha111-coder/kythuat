@@ -1017,7 +1017,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.3";
+const APP_VERSION = "v2.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -1284,11 +1284,11 @@ async function upRun(){
     text = text.replace(/const APP_VERSION = "[^"]*";/, 'const APP_VERSION = "' + c.ver + '";');
     let p = null, lastCode = 0;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html?ref=main", {headers});
+      const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/public/index.html?ref=main", {headers});
       if (!g.ok) throw new Error("Không đọc được index.html trên GitHub (mã " + g.status + "). Kiểm tra token và tên kho.");
       const j = await g.json();
       const b64 = btoa(unescape(encodeURIComponent(text)));
-      p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html", {
+      p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/public/index.html", {
         method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, headers),
         body: JSON.stringify({message: "Cap nhat " + c.ver, content: b64, sha: j.sha, branch: "main"})
       });
@@ -1436,7 +1436,11 @@ async function otPasteRun(){
   otPasteClose();
   const filled = await otPrefill(values);
   if (filled === 0) alert("Đọc được " + found + " thông tin nhưng không điền được form. Hãy báo lại để sửa.");
-  else alert(`Đã điền ${filled} ô từ ${found} thông tin đọc được. Kiểm tra lại rồi bấm "Thêm bản ghi" để lưu.`);
+  else {
+    const t = window.__otTimes || {};
+    const bad = window.__otBad || [];
+    alert(`Đã điền ${filled} ô.\nTừ giờ: ${t.start || "(trống)"}\nĐến giờ: ${t.end || "(trống)"}\nTổng giờ OT: ${t.hours || "(trống)"}` + (bad.length ? `\n\nChưa điền được:\n- ` + bad.join("\n- ") : "") + `\n\nKiểm tra lại rồi bấm "Thêm bản ghi" để lưu.`);
+  }
 }
 const OT_HEAD = ["Từ giờ (From Time)", "Đến giờ (To Time)", "Khu vực / tầng / vị trí", "Tổng giờ OT", "Số thành viên OT", "Nội dung yêu cầu", "Người tạo ticket", "Tệp đính kèm", "Thông tin khác", "Số ticket", "Trạng thái", "Bộ phận", "Người phê duyệt", "Mã dự án", "Loại yêu cầu"];
 function loadScriptOnce(src){
@@ -1457,28 +1461,47 @@ function otValues(p){
 }
 function otParseOcr(text){
   const t = String(text || "").replace(/\r/g, "");
-  const after = (label, len) => { const m = new RegExp(label, "i").exec(t); return m ? t.slice(m.index + m[0].length, m.index + m[0].length + len) : ""; };
-  const line = label => {
-    const a = after(label, 160).replace(/^[\s:|\-–]+/, "");
-    const first = a.split("\n").map(s => s.trim().replace(/^[:|\-–]+\s*/, "")).find(s => s && !/^\(/.test(s) && !/^(mm|hh)/i.test(s));
-    return (first || "").replace(/\s*\((mm|hh).*$/i, "").trim();
+  const lines = t.split("\n").map(s => s.replace(/\t/g, " ").trim());
+  const LABEL = /^(request type|area\/floor\/seat|from time|to time|approver|department|project code|ot members|other information|attachment)\b/i;
+  const JUNK = /^(reassign|reply|forward|dear |this email|has created|ssc|to\b|fri |thu |mon |tue |wed |sat |sun |\d+\s*$|translate|never translate|subject|from:|sent:)/i;
+  const DT = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(\d{1,2})[:.](\d{2})/g;
+  // Tất cả ngày giờ trong nội dung, sắp theo thời gian: bắt đầu = sớm nhất, kết thúc = muộn nhất
+  const dts = []; let mm; const src = t;
+  while ((mm = DT.exec(src)) !== null) {
+    const d = new Date(+mm[3], +mm[1] - 1, +mm[2], +mm[4], +mm[5]);
+    if (!isNaN(d.getTime())) dts.push({d, s: otDateFromParts(mm[1], mm[2], mm[3]) + " " + mm[4].padStart(2, "0") + ":" + mm[5]});
+  }
+  dts.sort((a, b) => a.d - b.d);
+  const start = dts.length ? dts[0].s : "";
+  const end = dts.length > 1 ? dts[dts.length - 1].s : "";
+  // Giá trị đứng cùng dòng với nhãn (copy kiểu bảng)
+  const inline = label => {
+    const re = new RegExp("^" + label + "\\s*[:|]?\\s*(.+)$", "i");
+    for (const ln of lines) { const m = re.exec(ln); if (m) { const v = m[1].replace(/\(.*?\)/g, "").trim(); if (v && !LABEL.test(v) && !/^\d{1,2}[\/.-]\d{1,2}/.test(v)) return v; } }
+    return "";
   };
-  const dt = label => {
-    const m = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(\d{1,2})[:.](\d{2})/.exec(after(label, 220));
-    return m ? otDateFromParts(m[1], m[2], m[3]) + " " + m[4].padStart(2, "0") + ":" + m[5] : "";
-  };
+  let area = inline("Area\\/Floor\\/Seat"), dept = inline("Department"), approver = inline("Approver"), project = inline("Project Code");
+  let members = "";
+  const mLine = lines.find(ln => /^ot members/i.test(ln) && /\d+/.test(ln));
+  if (mLine) members = (mLine.match(/(\d+)\s*$/) || [""])[0];
+  // Nếu copy theo cột (nhãn một khối, giá trị một khối): lấy giá trị theo thứ tự
+  const colMode = [area, dept, approver, project].some(v => v === "" || LABEL.test(v));
+  if (colMode) {
+    let st = lines.findIndex(ln => /^attachment\b/i.test(ln));
+    if (st < 0) st = 0; else st += 1;
+    const vals = lines.slice(st).filter(ln => ln && !LABEL.test(ln) && !JUNK.test(ln) && !/\(mm|hh:mm\)/i.test(ln) && !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(ln) && !/^\d+$/.test(ln));
+    const cols = vals.filter(v => /[A-Za-zÀ-ỹ]/.test(v) || /\d/.test(v));
+    area = cols[0] || ""; dept = cols[1] || ""; approver = cols[2] || ""; project = cols[3] || "";
+    if (!members) members = (lines.find(ln => /^\d+$/.test(ln) && +ln > 0 && +ln < 1000) || "");
+  }
   const tk = /Ticket\s*(\d{5,})/i.exec(t);
   const cr = /([^\n:]+?)\s+has created/i.exec(t);
-  const other = line("Other information");
   return {
     ticket: tk ? tk[1] : "",
     creator: cr ? cr[1].replace(/[\[\]<>]/g, "").trim() : "",
-    reqType: line("Request type"),
-    area: line("Area\\/Floor\\/Seat"),
-    start: dt("From Time"), end: dt("To Time"),
-    approver: line("Approver"), dept: line("Department"), project: line("Project Code"),
-    members: (after("OT Members|CT Members", 60).match(/\d+/) || [""])[0],
-    other: other, note: other
+    reqType: inline("Request type") || (/Booking Air Conditioner[^\n]*/i.exec(t) || [""])[0].trim(),
+    area, start, end, approver, dept, project, members,
+    other: "", note: ""
   };
 }
 function otRotate(file, deg){
@@ -1536,21 +1559,26 @@ async function otOcrPick(input){
 async function otPrefill(values){
   openForm(-1);
   await new Promise(r => setTimeout(r, 80));
-  let filled = 0;
+  let filled = 0; const bad = [];
   Object.keys(values).forEach(j => {
     const v = values[j];
     if (v === undefined || v === null || v === "") return;
     const el = document.querySelector(`[name="f${j}"]`);
-    if (!el) return;
-    if (el.tagName === "SELECT") { if (![...el.options].some(o => o.value === String(v))) el.add(new Option(String(v), String(v))); }
+    const lab = (document.querySelector(`label[for="f${j}"]`) || {textContent: "Trường " + j}).textContent.trim();
+    if (!el) { bad.push(`${lab}: không có ô nhập`); return; }
     const dm = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(String(v));
-    el.value = (el.type === "datetime-local" && dm) ? `${dm[3]}-${dm[2]}-${dm[1]}T${dm[4]}:${dm[5]}` : String(v);
+    const want = (el.type === "datetime-local" && dm) ? `${dm[3]}-${dm[2]}-${dm[1]}T${dm[4]}:${dm[5]}` : String(v);
+    if (el.tagName === "SELECT") { if (![...el.options].some(o => o.value === String(v))) el.add(new Option(String(v), String(v))); }
+    el.value = want;
     el.dispatchEvent(new Event("input", {bubbles: true}));
     el.dispatchEvent(new Event("change", {bubbles: true}));
-    filled++;
+    if (el.value !== want) bad.push(`${lab}: đã đọc "${v}" nhưng ô không nhận`);
+    else filled++;
   });
   const hours = document.querySelector('[name="f3"]');
   if (hours && values[0] && values[1]) hours.value = calcOT(values[0], values[1]);
+  window.__otBad = bad;
+  window.__otTimes = {start: (document.querySelector('[name="f0"]') || {value: ""}).value, end: (document.querySelector('[name="f1"]') || {value: ""}).value, hours: hours ? hours.value : ""};
   return filled;
 }
 async function otXlTemplate(){
