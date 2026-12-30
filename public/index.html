@@ -4862,7 +4862,7 @@ async function cloudLoad(){
     });
     CLOUD.ready = true;
     cloudHide();
-    render();
+    if (user) render();
     if (!rows.length) cloudSchedule();
   } catch (e) {
     cloudWait('<div><b>Không kết nối được máy chủ dữ liệu.</b><br>App cần có mạng để làm việc.<br><small>' + String(e.message || e) + '</small><br><br><button class="btn primary" onclick="cloudLoad()">Thử lại</button></div>');
@@ -4886,7 +4886,7 @@ async function cloudSave(){
 }
 function cloudSchedule(){ clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudSave, 1200); }
 const __renderCloudBase = render;
-render = function(){ if (!CLOUD.ready) return; __renderCloudBase(); cloudSchedule(); };
+render = function(){ if (!CLOUD.ready || !user) return; __renderCloudBase(); cloudSchedule(); };
 cloudLoad();
 /* Giữ phiên đăng nhập khi chuyển app trên điện thoại (hết hạn sau 15 phút không dùng) */
 function sessionTouch(){ if (user) { try { localStorage.setItem("massda-session", JSON.stringify({u: user.role, t: Date.now()})); } catch (e) {} } }
