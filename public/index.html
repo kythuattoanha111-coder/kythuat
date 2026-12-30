@@ -1023,7 +1023,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v2.6";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -4319,6 +4319,15 @@ function locColor(name){
   const i = all.indexOf(name);
   return PAL[(i < 0 ? 0 : i) % PAL.length];
 }
+function locTableHtml(rows, locOf){
+  const m = {};
+  rows.forEach(x => { const k = locOf(x) || "Chưa rõ"; if (!m[k]) m[k] = {n: 0, h: 0}; m[k].n++; m[k].h += num(x.r[3]); });
+  const ks = Object.keys(m).sort();
+  if (!ks.length) return '<div class="none">Không có ca OT trong tháng này.</div>';
+  const tn = ks.reduce((a, k) => a + m[k].n, 0), th = ks.reduce((a, k) => a + m[k].h, 0);
+  const r2 = v => Math.round(v * 100) / 100;
+  return `<div style="overflow-x:auto"><table class="btt"><thead><tr><th>Khu vực / tầng / vị trí</th><th>Số lần OT</th><th>Tổng giờ OT</th></tr></thead><tbody>${ks.map(k => `<tr><td>${esc(k)}</td><td>${m[k].n}</td><td>${r2(m[k].h)}</td></tr>`).join("")}<tr><td><b>Tổng</b></td><td><b>${tn}</b></td><td><b>${r2(th)}</b></td></tr></tbody></table></div>`;
+}
 function ganttHtml(rows, locs, locOf, iS, start, days, span){
   if (!locs.length) return '<div class="none">Không có ca OT trong tháng này.</div>';
   const pct = t => (t - start) / span * 100;
@@ -4411,9 +4420,10 @@ function renderOTMonth(){
         <span class="pill ${tone(x.r[iS])}">${esc(x.r[iS] || "")}</span></li>`).join("")}</ul></div></div>`;
   }).join("") : '<div class="none">Không có ca OT trong tháng này.</div>';
   box.innerHTML = `<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px">${otImpBtns()}<button class="btn primary" onclick="otAddFromDash()">+ Thêm bản ghi</button></div><div class="dgrid" style="margin-top:14px">
-    <div class="dcard wide"><h3>Tiến độ thời gian theo vị trí</h3>${ganttHtml(rows, locs, locOf, iS, start, days, span)}</div></div>`;
+    <div class="dcard wide"><h3>Tiến độ thời gian theo vị trí</h3>${ganttHtml(rows, locs, locOf, iS, start, days, span)}</div>
+    <div class="dcard wide"><h3>Chi tiết theo vị trí · tháng ${(() => { const d = new Date(start); return (d.getMonth() + 1) + "/" + d.getFullYear(); })()}</h3>${locTableHtml(rows, locOf)}</div></div>`;
 }
-setInterval(() => { if (cur === "OT_DASH") { renderOTDash(); renderOTMonth(); } if (cur === "OT_DIEU_HOA") renderTable(); }, 60000);
+setInterval(() => { if (cur === "OT_DASH") { renderOTDash(); renderOTMonth(); } if (cur === "OT_DIEU_HOA") renderTable(); scrubUndefined(); }, 60000);
 
 const PAL = ["#0F766E","#F5A623","#2F6FB0","#7A5AF8","#17703A","#A4560A","#5F6E72"];
 const colOf = (s, name) => SHEETS.find(x => x.n === s).c.indexOf(name);
