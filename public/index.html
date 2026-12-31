@@ -660,6 +660,8 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 .del:active{transform:scale(.94)}
 .ui-foot .btn{min-width:110px}
 @media (max-width:860px){ .btn{min-height:46px;font-size:15px} .ui-foot{position:sticky;bottom:0;background:#E9EEF1} }
+/* Trang con của Điện nước */
+#dnnew > section.kpis{margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -815,7 +817,8 @@ const GROUPS = [
   ["Thiết bị & vận hành", ["KHPM","THIET_BI","CKHT","LICH_BD","BAN_GIAO_CA","OT_DIEU_HOA"]],
   ["Sự cố & sửa chữa", ["SUA_CHUA","PHIEU_SUA_CHUA","KE_PM","KE_HOACH_PM","PHIEU_BAO_TRI"]],
   ["Nhà thầu & thi công", ["NHA_THAU","GIAM_SAT_THI_CONG", "HO_SO_HC", "TQT"]],
-  ["Năng lượng & kho", ["DIEN_NUOC","KHO_VAT_TU","NHAP_KHO","BAO_CAO_KPI"]]
+  ["Điện nước", ["DN_TONG","DN_DG","DN_DHQL","DN_CS","DN_NGAY","DN_DH","DN_PB"]],
+  ["Năng lượng & kho", ["KHO_VAT_TU","NHAP_KHO","BAO_CAO_KPI"]]
 ];
 const SVG = p => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICON = {
@@ -852,9 +855,10 @@ ICON.KE_PM = ICON.KE_PM || SVG('<rect x="3" y="4" width="18" height="18" rx="2"/
 ICON.TQT = ICON.TQT || SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>');
 ICON.SUA_CHUA = ICON.PHIEU_SUA_CHUA;
 ICON.KHPM = ICON.KE_PM;
+ICON.DN_TONG = ICON.DIEN_NUOC; ICON.DN_DG = ICON.DIEN_NUOC; ICON.DN_DHQL = ICON.DIEN_NUOC; ICON.DN_CS = ICON.DIEN_NUOC; ICON.DN_NGAY = ICON.DIEN_NUOC; ICON.DN_DH = ICON.DIEN_NUOC; ICON.DN_PB = ICON.DIEN_NUOC;
 ICON.KE_PM = ICON.KE_HOACH_PM;
 ICON.TQT = ICON.HO_SO_HC;
-const LABEL = {DASH:"Dashboard",SUA_CHUA:"Hỗ trợ sửa chữa",KHPM:"Kế hoạch năm",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
+const LABEL = {DN_TONG:"Điện nước · Tổng quan",DN_DG:"Đơn giá & phí kỳ",DN_DHQL:"Quản lý đồng hồ",DN_CS:"Chỉ số kỳ",DN_NGAY:"Đồng hồ tổng theo ngày",DN_DH:"Điều hoà theo khoang",DN_PB:"Phân bổ tiền điện nước",DASH:"Dashboard",SUA_CHUA:"Hỗ trợ sửa chữa",KHPM:"Kế hoạch năm",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
 const BAD = /Hư hỏng|Sự cố|Khẩn|Trễ|Chưa khắc phục|Từ chối|Không đạt|Ngừng|Quá hạn|Thiếu/;
 const OK = /Finished|Đủ|Hoàn|Đạt|Đóng|Hoạt động|Thấp|Tốt|Đang hợp tác|Đã khắc phục|Đã duyệt|Đã xác nhận|Đã đóng/;
 const WARN = /Theo dõi|Cao|Chờ|Trung bình|Đang|Cần|Mới|Tiếp nhận|Đến hạn|Đã lên lịch|Đăng ký|Chưa/;
@@ -1892,6 +1896,39 @@ function pnOpen(){
     if (DB.PHAP_NHAN.length > before) uiClose(true);
   });
 }
+
+const DN_VIEW_OF = {DN_TONG: "TONG", DN_DG: "DG", DN_DHQL: "DHQL", DN_CS: "CS", DN_NGAY: "NGAY", DN_DH: "DH", DN_PB: "PB"};
+function dnApplyView(){
+  const box = document.getElementById("dnnew"); if (!box) return;
+  const view = DN_VIEW_OF[cur] || "TONG";
+  Array.from(box.children).forEach(el => {
+    const h = el.querySelector("h3"), t = (h ? h.textContent : "").trim().toLowerCase(), all = el.textContent.toLowerCase();
+    let v = "TONG";
+    if (el.tagName === "SECTION") v = "TONG";
+    else if (!h) v = "ALL";
+    else if (t.indexOf("quản lý đồng hồ") === 0) v = "DHQL";
+    else if (t.indexOf("đơn giá") === 0) v = "DG";
+    else if (t.indexOf("phân bổ") === 0) v = "PB";
+    else if (t.indexOf("chỉ số kỳ") === 0 || t.indexOf("cảnh báo") === 0 || t.indexOf("nhập số liệu") === 0) v = "CS";
+    else if (all.indexOf("điều hoà theo khoang") >= 0 && t.indexOf("điện nước theo ngày") < 0) v = "DH";
+    else if (t.indexOf("theo ngày") >= 0 && t.indexOf("điện nước theo ngày") < 0) v = "NGAY";
+    else if (t.indexOf("điện nước theo ngày") === 0) v = "TONG";
+    el.style.display = (v === "ALL" || v === view) ? "" : "none";
+  });
+  const dnnew = document.getElementById("dnnew");
+  if (dnnew) dnnew.querySelectorAll(".dcard h3").forEach(() => {});
+}
+let __navBack = false;
+const __pickBase = pick;
+pick = function(n){
+  const prev = cur;
+  __pickBase(n);
+  if (!__navBack && prev !== cur) { try { history.pushState({m: cur}, ""); } catch (e) {} }
+};
+window.addEventListener("popstate", e => {
+  if (e.state && e.state.m) { __navBack = true; try { __pickBase(e.state.m); } finally { __navBack = false; } }
+});
+try { history.replaceState({m: cur}, ""); } catch (e) {}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -2778,7 +2815,7 @@ function render(){
     renderNav(); renderTQT();
     return;
   }
-  if (cur === "DIEN_NUOC") {
+  if (cur === "DIEN_NUOC" || String(cur).indexOf("DN_") === 0) {
     ["dash","perm","otdash","khosum","dnsum","ckht","lichbd","impbox","kepm"].forEach(id => document.getElementById(id).style.display = "none");
     document.querySelector(".actions").style.display = "none";
     document.getElementById("kpis").style.display = "none";
@@ -2786,7 +2823,8 @@ function render(){
     document.getElementById("dnnew").style.display = "block";
     document.getElementById("title").innerHTML = tIcon("DIEN_NUOC") + "Điện nước";
     document.getElementById("sub").textContent = "Chỉ số, đơn giá và tiền điện nước theo kỳ tháng";
-    renderNav(); renderDN();
+    document.getElementById("title").innerHTML = tIcon(String(cur).indexOf("DN_") === 0 ? cur : "DIEN_NUOC") + (LABEL[cur] || "Điện nước");
+    renderNav(); renderDN(); dnApplyView();
     return;
   }
   if (cur === "KE_PM") {
@@ -4941,7 +4979,7 @@ function delPerm(i){
   toast("Đã xoá tài khoản");
 }
 
-function can(n){ const s = ROLES[user.role].sheets; return !s || s.includes(n); }
+function can(n){ const s = ROLES[user.role].sheets; const k = String(n).indexOf("DN_") === 0 ? "DIEN_NUOC" : n; return !s || s.includes(k); }
 const RECOVER = [];
 function showRecover(e){ e.preventDefault(); document.getElementById("loginform").style.display = "none"; document.getElementById("recform").style.display = "grid"; }
 function showLogin(e){ e.preventDefault(); document.getElementById("recform").style.display = "none"; document.getElementById("loginform").style.display = "grid"; }
