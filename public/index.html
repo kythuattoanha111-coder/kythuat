@@ -662,6 +662,9 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 @media (max-width:860px){ .btn{min-height:46px;font-size:15px} .ui-foot{position:sticky;bottom:0;background:#E9EEF1} }
 /* Trang con của Điện nước */
 #dnnew > section.kpis{margin-bottom:14px}
+.khpm-huy{background:#F1F3F5;color:#98A2B3;text-decoration:line-through}
+.khpm-row-huy td{opacity:.75}
+.khpm-trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(197,204,211,.6);flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1705,6 +1708,7 @@ async function khpmImport(input){
   const keep = {};
   DB.KHPM.filter(r => r[0] === year).forEach(r => { keep[[r[1], r[2], r[3], r[4]].join("|")] = r[8]; });
   if (!confirm(`Nhập ${parsed.length} hạng mục cho năm ${year}. Thực tế đã nhập sẽ được giữ lại khi trùng hạng mục. Tiếp tục?`)) return;
+  khpmSnap(year, "Trước khi nhập file Excel");
   DB.KHPM = DB.KHPM.filter(r => r[0] !== year);
   parsed.forEach(p => {
     const key = [p.nhom, p.muc, p.stt, p.hang].join("|");
@@ -1929,6 +1933,159 @@ window.addEventListener("popstate", e => {
   if (e.state && e.state.m) { __navBack = true; try { __pickBase(e.state.m); } finally { __navBack = false; } }
 });
 try { history.replaceState({m: cur}, ""); } catch (e) {}
+
+/* ===== Kế hoạch năm: Huỷ (có khôi phục) · Xoá hẳn · Xoá cả năm · Thùng rác · Lịch sử phiên bản ===== */
+function khpmKey(r){ return [r[1], r[2], r[3], r[4]].join("|"); }
+function khpmHuyList(){ DB.KHPM_HUY = DB.KHPM_HUY || []; return DB.KHPM_HUY; }
+function khpmIsHuy(r){ return khpmHuyList().some(x => x[0] === r[0] && x[1] === khpmKey(r)); }
+function khpmSnap(year, label){
+  DB.KHPM_VER = DB.KHPM_VER || [];
+  const snap = {rows: DB.KHPM.filter(r => r[0] === year), huy: khpmHuyList().filter(x => x[0] === year)};
+  DB.KHPM_VER.push([year, new Date().toISOString(), (user && user.name) || "", label || "", JSON.stringify(snap)]);
+  const mine = DB.KHPM_VER.filter(v => v[0] === year);
+  if (mine.length > 30) { const drop = new Set(mine.slice(0, mine.length - 30)); DB.KHPM_VER = DB.KHPM_VER.filter(v => !drop.has(v)); }
+}
+function khpmCanEdit(){ return dnBillCan(); }
+function khpmHuy(idx){
+  if (!khpmCanEdit()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được huỷ hạng mục."); return; }
+  const r = DB.KHPM[idx]; if (!r) return;
+  khpmSnap(r[0], "Huỷ hạng mục: " + r[4]);
+  if (!khpmIsHuy(r)) khpmHuyList().push([r[0], khpmKey(r)]);
+  render(); toast("Đã huỷ hạng mục (có thể khôi phục trong Thùng rác)");
+}
+function khpmKhoiPhuc(year, key){
+  if (!khpmCanEdit()) return;
+  khpmSnap(year, "Khôi phục hạng mục");
+  DB.KHPM_HUY = khpmHuyList().filter(x => !(x[0] === year && x[1] === key));
+  render(); toast("Đã khôi phục hạng mục");
+}
+function khpmXoaHan(idx){
+  if (!khpmCanEdit()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được xoá hẳn."); return; }
+  const r = DB.KHPM[idx]; if (!r) return;
+  const tag = "Từ kế hoạch năm " + r[0];
+  const nLB = DB.LICH_BD.filter(x => x[3] === r[4] && x[x.length - 1] === tag).length;
+  if (!confirm(`Xoá hẳn hạng mục "${r[4]}"` + (nLB ? ` và ${nLB} công việc đã đưa vào Lịch bảo trì` : "") + `?\nKhông thể hoàn tác (trừ khi khôi phục từ Lịch sử phiên bản).`)) return;
+  khpmSnap(r[0], "Xoá hẳn hạng mục: " + r[4]);
+  DB.LICH_BD = DB.LICH_BD.filter(x => !(x[3] === r[4] && x[x.length - 1] === tag));
+  const k = khpmKey(r);
+  DB.KHPM_HUY = khpmHuyList().filter(x => !(x[0] === r[0] && x[1] === k));
+  DB.KHPM.splice(idx, 1);
+  render(); toast("Đã xoá hạng mục");
+}
+async function khpmXoaNam(){
+  if (!ROLES[user.role].admin) { showWarn("Chỉ quản trị được xoá cả năm."); return; }
+  const y = khpm.year;
+  const typed = prompt(`XOÁ TOÀN BỘ KẾ HOẠCH NĂM ${y}. Thao tác không hoàn tác được.\nTrước khi xoá, app sẽ tải file sao lưu.\nGõ đúng số năm ${y} để xác nhận:`, "");
+  if (typed === null) return;
+  if (typed.trim() !== String(y)) { showWarn("Số năm không khớp. Chưa xoá."); return; }
+  if (!confirm(`Xác nhận lần cuối: xoá kế hoạch năm ${y} và các công việc đã đưa vào Lịch bảo trì?`)) return;
+  try { await khpmBackupFile(y); } catch (e) { showWarn("Không tải được file sao lưu, đã dừng xoá."); return; }
+  khpmSnap(y, "Xoá cả năm " + y);
+  const tag = "Từ kế hoạch năm " + y;
+  DB.LICH_BD = DB.LICH_BD.filter(x => x[x.length - 1] !== tag);
+  DB.KHPM = DB.KHPM.filter(r => r[0] !== y);
+  DB.KHPM_HUY = khpmHuyList().filter(x => x[0] !== y);
+  DB.KHPM_DUYET = (DB.KHPM_DUYET || []).filter(x => x[0] !== y);
+  khpm.year = "";
+  render(); toast(`Đã xoá kế hoạch năm ${y}`);
+}
+async function khpmBackupFile(y){
+  const data = {app: "massda", kind: "khpm-backup", year: y, createdAt: new Date().toISOString(),
+    rows: DB.KHPM.filter(r => r[0] === y), huy: khpmHuyList().filter(x => x[0] === y), duyet: (DB.KHPM_DUYET || []).filter(x => x[0] === y)};
+  const blob = new Blob([JSON.stringify(data)], {type: "application/json"});
+  await saveFileAs(blob, `sao-luu-ke-hoach-nam-${y}.json`, "Tệp sao lưu (json)", "application/json", ".json");
+}
+function khpmThungRac(){
+  const y = khpm.year;
+  const list = khpmHuyList().filter(x => x[0] === y);
+  const rows = DB.KHPM.filter(r => r[0] === y);
+  const items = list.map(x => {
+    const r = rows.find(z => z[0] === y && khpmKey(z) === x[1]);
+    if (!r) return "";
+    return `<div class="khpm-trash-row"><div><b>${esc(r[4])}</b><small class="muted"> · ${esc(r[2])} · ${esc(r[6])}</small></div>
+      <div style="display:flex;gap:6px"><button class="btn ghost" onclick="khpmKhoiPhuc('${esc(y)}','${esc(x[1])}');uiClose(true)">Khôi phục</button>
+      <button class="btn danger" onclick="khpmXoaHanKey('${esc(y)}','${esc(x[1])}')">Xoá hẳn</button></div></div>`;
+  }).join("");
+  uiModal(`Thùng rác · kế hoạch ${y}`, items || '<p class="muted">Thùng rác trống.</p>', () => uiClose(true));
+  const sv = document.getElementById("uiSave"); if (sv) sv.style.display = "none";
+}
+function khpmXoaHanKey(y, key){
+  const idx = DB.KHPM.findIndex(r => r[0] === y && khpmKey(r) === key);
+  if (idx < 0) return;
+  uiClose(true); khpmXoaHan(idx);
+}
+function khpmLichSu(){
+  const y = khpm.year;
+  const vs = (DB.KHPM_VER || []).filter(v => v[0] === y).slice().reverse();
+  const items = vs.map((v, i) => `<div class="khpm-trash-row"><div><b>${esc(v[3] || "Thay đổi")}</b><small class="muted"><br>${esc(new Date(v[1]).toLocaleString("vi-VN"))} · ${esc(v[2])}</small></div>
+    <button class="btn ghost" onclick="khpmKhoiPhuc2('${esc(y)}','${esc(v[1])}')">Quay về</button></div>`).join("");
+  uiModal(`Lịch sử phiên bản · ${y}`, items || '<p class="muted">Chưa có phiên bản nào.</p>', () => uiClose(true));
+  const sv = document.getElementById("uiSave"); if (sv) sv.style.display = "none";
+}
+function khpmKhoiPhuc2(y, time){
+  if (!khpmCanEdit()) return;
+  const v = (DB.KHPM_VER || []).find(x => x[0] === y && x[1] === time);
+  if (!v) return;
+  if (!confirm(`Quay về phiên bản lúc ${new Date(time).toLocaleString("vi-VN")}? Trạng thái hiện tại vẫn được lưu thành một phiên bản mới.`)) return;
+  const snap = JSON.parse(v[4]);
+  khpmSnap(y, "Trước khi quay về phiên bản cũ");
+  DB.KHPM = DB.KHPM.filter(r => r[0] !== y).concat(snap.rows);
+  DB.KHPM_HUY = khpmHuyList().filter(x => x[0] !== y).concat(snap.huy);
+  uiClose(true); render(); toast("Đã quay về phiên bản đã chọn");
+}
+function khpmHtml(){
+  DB.KHPM = DB.KHPM || []; DB.KHPM_DUYET = DB.KHPM_DUYET || []; khpmHuyList();
+  const years = [...new Set(DB.KHPM.map(r => r[0]))].sort();
+  const can = khpmCanEdit(), canTT = !!ROLES[user.role].edit, isAdmin = !!ROLES[user.role].admin;
+  if (!years.length) return `<div class="dcard"><h3>Kế hoạch năm</h3><p class="muted">Chưa có kế hoạch. ${can ? "Bấm Nhập file Excel để nạp kế hoạch." : ""}</p>${can ? `<label class="btn primary" style="cursor:pointer">Nhập file Excel kế hoạch<input type="file" accept=".xlsx,.xls" style="display:none" onchange="khpmImport(this)"></label>` : ""}</div>`;
+  if (!years.includes(khpm.year)) khpm.year = years[years.length - 1];
+  const y = khpm.year, now = khpmNow();
+  const all = DB.KHPM.filter(r => r[0] === y && r[1] === khpm.nhom);
+  const rows = all.filter(r => !khpmIsHuy(r));
+  const trashCount = khpmHuyList().filter(x => x[0] === y).length;
+  const idxOf = r => DB.KHPM.indexOf(r);
+  let planned = 0, done = 0, late = 0;
+  const body = []; let lastMuc = null;
+  all.forEach(r => {
+    const huy = khpmIsHuy(r);
+    if (r[2] !== lastMuc) { body.push(`<tr class="khpm-sec"><td colspan="${6 + 12 + 1}">${esc(r[2])}</td></tr>`); lastMuc = r[2]; }
+    const kh = JSON.parse(r[7] || "[]"), tt = JSON.parse(r[8] || "[]");
+    const cells = [];
+    for (let m = 0; m < 12; m++) {
+      const past = (+y < now.y) || (+y === now.y && m + 1 < now.m);
+      if (!huy && kh[m]) planned++;
+      if (!huy && kh[m] && tt[m]) done++;
+      const isLate = !huy && !!kh[m] && !tt[m] && past;
+      if (isLate) late++;
+      const cls = huy ? "khpm-huy" : (tt[m] ? "khpm-ok" : (isLate ? "khpm-late" : (kh[m] ? "khpm-plan" : "")));
+      const label = tt[m] ? esc(tt[m]) : (kh[m] ? esc(kh[m]) : "");
+      cells.push(`<td class="${cls}" ${canTT && kh[m] && !huy ? `style="cursor:pointer" onclick="khpmEdit(${idxOf(r)}, ${m})"` : ""} title="${esc(kh[m] || "")}">${label}</td>`);
+    }
+    const acts = can ? (huy
+      ? `<button class="btn ghost" style="padding:4px 10px;min-height:0" onclick="khpmKhoiPhuc('${esc(y)}','${esc(khpmKey(r))}')">Khôi phục</button>`
+      : `<button class="btn ghost" style="padding:4px 10px;min-height:0" onclick="khpmHuy(${idxOf(r)})">Huỷ</button> <button class="del" aria-label="Xoá hẳn" title="Xoá hẳn" onclick="khpmXoaHan(${idxOf(r)})">✕</button>`) : "";
+    body.push(`<tr class="${huy ? "khpm-row-huy" : ""}"><td>${esc(r[3])}</td><td style="text-align:left">${esc(r[4])}${huy ? ' <small class="muted">(đã huỷ)</small>' : ""}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td>${cells.join("")}<td style="white-space:nowrap">${acts}</td></tr>`);
+  });
+  const duyet = DB.KHPM_DUYET.find(x => x[0] === y) || [y, "", ""];
+  const tabs = ["VH", "BT"].map(n => `<button class="btn ${khpm.nhom === n ? "primary" : "ghost"}" onclick="khpm.nhom='${n}';render()">${n === "VH" ? "Vận hành" : "Bảo trì"}</button>`).join(" ");
+  return `<div class="dcard" style="margin-bottom:14px"><div class="bthead"><div class="bttl"><span class="tico">${ICON.KHPM}</span><div><b>Kế hoạch năm ${y}</b><small class="muted">Kế hoạch và thực tế theo tháng. Ô đỏ: quá hạn chưa làm.</small></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${years.map(v => `<button class="btn ${v === y ? "primary" : "ghost"}" onclick="khpm.year='${v}';render()">${v}</button>`).join(" ")}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${tabs}
+      <span class="muted" style="margin-left:auto">Đã làm ${done}/${planned} mốc · Trễ ${late}</span>
+      ${can ? `<label class="btn ghost" style="cursor:pointer">Nhập file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="khpmImport(this)"></label>
+      <select class="in" id="kpPushM" style="width:auto">${Array.from({length: 12}, (_, i) => `<option value="${i}" ${i === (khpm.push ?? now.m - 1) ? "selected" : ""}>Tháng ${i + 1}</option>`).join("")}</select>
+      <button class="btn primary" onclick="khpmPushMonth(+document.getElementById('kpPushM').value)">Đưa mốc tháng vào Lịch</button>` : ""}
+      <button class="btn ghost" onclick="khpmExport()">Xuất Excel</button>
+      ${can ? `<button class="btn ghost" onclick="khpmThungRac()">Thùng rác (${trashCount})</button>` : ""}
+      ${can ? `<button class="btn ghost" onclick="khpmLichSu()">Lịch sử phiên bản</button>` : ""}
+      ${isAdmin ? `<button class="btn danger" onclick="khpmXoaNam()">Xoá cả năm</button>` : ""}</div>
+    <div style="overflow-x:auto;margin-top:10px"><table class="btt khpm-tbl"><thead><tr><th>STT</th><th>Hạng mục</th><th>Nhà thầu</th><th>Tần suất</th>${Array.from({length: 12}, (_, i) => `<th>T${i + 1}</th>`).join("")}<th></th></tr></thead><tbody>${body.join("")}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Ký hiệu: D hằng ngày · W hằng tuần · 1T hằng tháng · 3T quý · 6T nửa năm · 12T năm · 24T, 36T nhiều năm · R theo thực tế. Huỷ là đánh dấu tạm, có thể khôi phục trong Thùng rác. ✕ là xoá hẳn, kèm các công việc đã đưa vào Lịch.</p>
+  </div>
+  <div class="dcard"><h3>Người duyệt kế hoạch</h3>
+    ${can ? `<div class="ckmeta"><label>Người duyệt<input class="in" id="kd_nguoi" value="${esc(duyet[1])}"></label><label>Ngày duyệt<input class="in" type="date" id="kd_ngay" value="${esc(duyet[2])}"></label></div><div style="margin-top:10px"><button class="btn primary" onclick="khpmSaveDuyet()">Ghi nhận</button></div>` : `<p class="muted">${duyet[1] ? `Người duyệt: ${esc(duyet[1])} · ${esc(duyet[2])}` : "Chưa ghi nhận người duyệt."}</p>`}
+  </div>`;
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
