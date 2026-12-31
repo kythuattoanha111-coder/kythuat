@@ -642,6 +642,24 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 @media (min-width:861px){
   #drawer.is-new{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:min(560px,92vw)!important;max-height:90vh!important;height:auto!important;border-radius:18px!important;transform:translate(-50%,-50%)!important}
 }
+/* ===== Nút bấm thống nhất, rõ và chuyên nghiệp ===== */
+.btn{min-height:42px;padding:10px 18px;border-radius:12px;font-weight:600;font-size:14.5px;letter-spacing:.15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,filter .2s ease,background .2s ease,color .2s ease;user-select:none;-webkit-tap-highlight-color:transparent}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn:focus-visible{outline:3px solid rgba(31,181,190,.45);outline-offset:2px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.primary{background:linear-gradient(135deg,#2FC9CF,#14A8B2);color:#fff;border:0;box-shadow:0 6px 16px rgba(20,168,178,.32)}
+.btn.primary:hover{box-shadow:0 10px 22px rgba(20,168,178,.40);filter:brightness(1.04)}
+.btn.ghost{background:#fff;color:#0F7F86;border:1.5px solid #B9E3E6;box-shadow:none}
+.btn.ghost:hover{background:#F2FBFB;border-color:#7FD3D8}
+.btn.danger{background:linear-gradient(135deg,#F25F5C,#D92D20);color:#fff;border:0;box-shadow:0 6px 16px rgba(217,45,32,.25)}
+.btn.danger:hover{filter:brightness(1.05)}
+.btn small{font-weight:500;opacity:.85}
+.del{width:32px;height:32px;border-radius:50%;border:0;background:#FDECEC;color:#B42318;font-weight:700;cursor:pointer;transition:transform .15s,background .2s}
+.del:hover{background:#FBD5D5;transform:scale(1.08)}
+.del:active{transform:scale(.94)}
+.ui-foot .btn{min-width:110px}
+@media (max-width:860px){ .btn{min-height:46px;font-size:15px} .ui-foot{position:sticky;bottom:0;background:#E9EEF1} }
 </style>
 </head>
 <body>
@@ -1851,6 +1869,29 @@ function formCancel(){
   if (dr && dr.classList.contains("is-new") && formDirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
   closeForm();
 }
+
+function kpOpenPlan(){
+  if (!ROLES[user.role].edit) { showWarn("Tài khoản này không có quyền thêm kế hoạch PM."); return; }
+  const K = SHEETS.find(x => x.n === "KE_HOACH_PM").c;
+  const body = `<form id="kpForm" onsubmit="return false"><div class="ckmeta">${K.map((h, j) => field(SHEETS.find(x => x.n === "KE_HOACH_PM"), j, j === 0 ? nextKE() : "")).join("")}</div></form>`;
+  uiModal("Thêm kế hoạch PM", body, () => {
+    const fd = new FormData(document.getElementById("kpForm"));
+    const sK = SHEETS.find(x => x.n === "KE_HOACH_PM");
+    const row = sK.c.map((_, j) => toDmy(fd.get("f" + j) || ""));
+    if (!row[0]) row[0] = nextKE();
+    DB.KE_HOACH_PM.push(row);
+    uiClose(true); render(); toast("Đã thêm kế hoạch PM");
+  });
+}
+function pnOpen(){
+  if (!ROLES[user.role].admin) { showWarn("Chỉ quản trị được thêm pháp nhân."); return; }
+  const body = `<div class="ckmeta"><label>Mã (bắt buộc)<input class="in" id="pmMa" placeholder="Ví dụ FHUE"></label><label>Tên công ty (bắt buộc)<input class="in" id="pmTen"></label><label>Mã số thuế<input class="in" id="pmMst"></label><label>Giám đốc<input class="in" id="pmGd"></label><label>Địa chỉ<input class="in" id="pmDc"></label><label>Tên thường gọi<input class="in" id="pmTt"></label></div>`;
+  uiModal("Thêm pháp nhân FPT", body, () => {
+    const before = DB.PHAP_NHAN.length;
+    tqtPhapAdd();
+    if (DB.PHAP_NHAN.length > before) uiClose(true);
+  });
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -2266,7 +2307,7 @@ function renderTQT(){
         ${tqtField(o, "Số báo giá", "baoGiaSo")}${tqtField(o, "Ngày báo giá", "ngayBG", "date")}${tqtField(o, "Ngày ký", "ngayKy", "date")}
         ${tqtField(o, "Giá trị (số, đ)", "giaTri")}${tqtField(o, "Giá trị bằng chữ", "giaChu")}
       </div></div>
-      ${ROLES[user.role].admin ? `<div class="dcard" style="margin-bottom:14px"><h3>Thêm pháp nhân FPT</h3><div class="ckmeta"><input class="in" id="pmMa" placeholder="Mã (ví dụ FHUE)"><input class="in" id="pmTen" placeholder="Tên công ty"><input class="in" id="pmMst" placeholder="Mã số thuế"><input class="in" id="pmGd" placeholder="Giám đốc"><input class="in" id="pmDc" placeholder="Địa chỉ"><input class="in" id="pmTt" placeholder="Tên thường gọi"></div><div style="margin-top:10px"><button class="btn" onclick="tqtPhapAdd()">Thêm pháp nhân</button></div></div>` : ""}
+      ${ROLES[user.role].admin ? `<div style="margin-bottom:14px"><button class="btn primary" onclick="pnOpen()">+ Thêm pháp nhân FPT</button></div>` : ""}
       <div class="dcard" style="margin-bottom:14px"><h3>2. Thông tin nhà thầu và thanh toán</h3><div class="ckmeta">
         ${tqtField(o, "Tài khoản số", "taiKhoan")}${tqtField(o, "Ngân hàng", "nganHang")}
         <label>Đại diện nhà thầu (lấy từ Nhà thầu)<input class="in" list="tqtNames" data-q="nccDaiDien" value="${esc(o.nccDaiDien || "")}" ${dis}></label>
@@ -3454,6 +3495,24 @@ function lbAddHM(){
     document.getElementById("hmVendor").value.trim(), document.getElementById("hmFreq").value, document.getElementById("hmNote").value.trim()]);
   render(); toast("Đã thêm hạng mục bảo trì");
 }
+
+function lbOpenAddHM(){
+  if (!dnBillCan() && !ROLES[user.role].edit) { showWarn("Tài khoản này không có quyền thêm hạng mục."); return; }
+  const body = `<div class="ckmeta">
+    <label>Nhóm hệ thống<input class="in" id="hmGroup" placeholder="Ví dụ: HỆ THỐNG ĐIỆN"></label>
+    <label>Tên hạng mục <small class="muted">(bắt buộc)</small><input class="in" id="hmName"></label>
+    <label>Nhà thầu<input class="in" id="hmVendor" value="ADEN"></label>
+    <label>Tần suất<select class="in" id="hmFreq">${LB_FREQ.map(f => `<option>${f}</option>`).join("")}</select></label>
+    <label>Ghi chú<input class="in" id="hmNote"></label>
+  </div>`;
+  uiModal("Thêm hạng mục bảo trì", body, () => {
+    const name = (document.getElementById("hmName") || {value: ""}).value.trim();
+    if (!name) { showWarn("Vui lòng nhập tên hạng mục."); return; }
+    const before = DB.HM_BD.length;
+    lbAddHM();
+    if (DB.HM_BD.length > before) uiClose(true);
+  });
+}
 function lbStats(list){
   const done = list.filter(x => x.r[8] === "Hoàn thành").length, notdone = list.filter(x => x.r[8] === "Chưa hoàn thành").length;
   const pending = list.length - done - notdone;
@@ -3707,15 +3766,7 @@ function renderLBD(){
   </div>
   <div class="ckmeta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
     <div style="grid-column:1/-1"><button class="btn primary" onclick="lbOpenAddOcc()">+ Thêm công việc vào lịch</button></div>
-    <div class="dcard"><h3>Thêm hạng mục bảo trì</h3>
-      <div class="ckmeta">
-        <label>Nhóm hệ thống<input class="in" id="hmGroup" placeholder="Ví dụ: HỆ THỐNG ĐIỆN"></label>
-        <label>Tên hạng mục<input class="in" id="hmName"></label>
-        <label>Nhà thầu<input class="in" id="hmVendor" value="ADEN"></label>
-        <label>Tần suất<select class="in" id="hmFreq">${LB_FREQ.map(f => `<option>${f}</option>`).join("")}</select></label>
-        <label>Ghi chú<input class="in" id="hmNote"></label>
-      </div>
-      <div style="margin-top:12px"><button class="btn primary" onclick="lbAddHM()">Thêm hạng mục</button></div></div>
+    <div style="grid-column:1/-1"><button class="btn primary" onclick="lbOpenAddHM()">+ Thêm hạng mục bảo trì</button></div>
   </div>`;
 }
 function lbPrint(pid){
@@ -4192,9 +4243,7 @@ function renderKP(){
         ${st === "Hoàn thành" ? "" : `<button class="btn primary" style="padding:3px 9px;font-size:12px" onclick="keDone(${i})">Hoàn thành</button>`}
         <button class="del" aria-label="Xoá" onclick="kpDelPlan(${i})">✕</button></td></tr>`;
   }).join("");
-  const planForm = `<form class="dcard" onsubmit="kpSavePlan(event)"><h3>Thêm kế hoạch PM</h3>
-    <div class="ckmeta">${K.map((h, j) => field(SHEETS.find(x => x.n === "KE_HOACH_PM"), j, j === 0 ? nextKE() : "")).join("")}</div>
-    <div class="foot2"><button class="btn primary" type="submit">Thêm kế hoạch</button></div></form>`;
+  const planForm = `<div style="margin-bottom:14px"><button class="btn primary" onclick="kpOpenPlan()">+ Thêm kế hoạch PM</button></div>`;
   const plan = DB.KE_HOACH_PM.find(r => r[0] === kp.sel);
   let execPart = `<div class="dcard"><p class="muted" style="margin:0">Chọn một kế hoạch PM ở bảng trên để xem và ghi công tác thực hiện.</p></div>`;
   if (kp.sel && plan) {
