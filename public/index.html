@@ -1950,7 +1950,7 @@ function renderNav(){
   document.getElementById("nav").innerHTML = visibleGroups().map(([g, names]) =>
     `<div class="grp"><div class="grp-t">${g}</div>${names.map(n =>
       `<button class="nav-i ${n === cur ? "on" : ""}" aria-current="${n === cur ? "page" : "false"}" onclick="pick('${n}')">
-        <span class="ni">${ICON[n] || ""}<span>${LABEL[n]}</span></span><b>${n === "LICH_BD" ? (lbRemind().length || "") : ["DASH", "OT_DASH", "PERM", "CKHT", "NS_TRUC", "NS_CHAM", "IMPORT", "KE_PM", "TQT", "SUA_CHUA"].includes(n) ? "" : DB[n].length}</b></button>`).join("")}</div>`).join("");
+        <span class="ni">${ICON[n] || ""}<span>${LABEL[n]}</span></span><b>${n === "LICH_BD" ? (lbRemind().length || "") : ["DASH", "OT_DASH", "PERM", "CKHT", "NS_TRUC", "NS_CHAM", "IMPORT", "KE_PM", "TQT", "SUA_CHUA"].includes(n) ? "" : (DB[n] ? DB[n].length : "")}</b></button>`).join("")}</div>`).join("");
 }
 function pick(n){
   cur = n; q = ""; document.getElementById("q").value = "";
