@@ -634,6 +634,14 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .ui-modal{padding:0;align-items:stretch}
   .ui-box{max-width:none;max-height:none;height:100%;border-radius:0}
 }
+/* Bản ghi mới: toàn màn hình trên điện thoại, hộp thoại giữa màn hình trên máy tính */
+#drawer.is-new{}
+@media (max-width:860px){
+  #drawer.is-new{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;border-radius:0!important;transform:none!important}
+}
+@media (min-width:861px){
+  #drawer.is-new{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:min(560px,92vw)!important;max-height:90vh!important;height:auto!important;border-radius:18px!important;transform:translate(-50%,-50%)!important}
+}
 </style>
 </head>
 <body>
@@ -694,7 +702,7 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   </main>
 </div>
 
-<div class="scrim" id="scrim" onclick="closeForm()"></div>
+<div class="scrim" id="scrim" onclick="formCancel()"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle">
   <div class="dh"><div><h2 id="dtitle"></h2><small id="dsub"></small></div><button class="btn ghost" onclick="closeForm()" aria-label="Đóng">✕</button></div>
   <form id="form" onsubmit="save(event)"></form>
@@ -1831,6 +1839,17 @@ function lbOpenAddOcc(){
     lbAddOcc();
     if (DB.LICH_BD.length > before) uiClose(true);
   });
+}
+
+/* ===== Form bản ghi mới: hỏi xác nhận khi có thay đổi ===== */
+function formDirty(){
+  const f = document.getElementById("form"); if (!f) return false;
+  return [...f.querySelectorAll("input,select,textarea")].some(el => el.value !== (el.dataset.init ?? el.value));
+}
+function formCancel(){
+  const dr = document.getElementById("drawer");
+  if (dr && dr.classList.contains("is-new") && formDirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
+  closeForm();
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
@@ -2969,9 +2988,12 @@ function openForm(i){
   document.getElementById("dsub").textContent = LABEL[cur];
   document.getElementById("form").innerHTML =
     `<div class="fields">${s.c.map((_, j) => otSkip(s, j) ? `<input type="hidden" name="f${j}" value="${esc(row[j] || "")}">` : "").join("")}${otOrder(s).map(j => field(s, j, row[j] || "")).join("")}${qtyField(i)}</div>
-     <div class="foot"><button type="button" class="btn ghost" onclick="closeForm()">Huỷ</button>
+     <div class="foot"><button type="button" class="btn ghost" onclick="formCancel()">Huỷ</button>
      <button class="btn primary" type="submit">${i >= 0 ? "Lưu thay đổi" : "Thêm bản ghi"}</button></div>`;
-  document.getElementById("drawer").classList.add("open");
+  const dr = document.getElementById("drawer");
+  dr.classList.toggle("is-new", i < 0);
+  document.querySelectorAll("#form input,#form select,#form textarea").forEach(el => { el.dataset.init = el.value; });
+  dr.classList.add("open");
   document.getElementById("scrim").classList.add("on");
   setTimeout(() => document.querySelector("#form .in")?.focus(), 260);
 }
