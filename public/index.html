@@ -608,6 +608,32 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .top{margin-left:-14px;margin-right:-14px;width:calc(100% + 28px)}
 }
 
+.gt-fam{margin:12px 0 4px;padding:6px 10px;background:#E6F4F1;border-radius:10px;color:#0B5E57;font-size:14px}
+/* Từ giờ / Đến giờ xuống dòng riêng, không bị ẩn */
+.gt-sub{white-space:normal!important;overflow:visible!important;height:auto!important;min-height:0!important}
+.gt-sub small{display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:11px!important;line-height:1.35!important;margin-top:2px}
+.gt-row{height:auto!important;min-height:44px}
+
+/* Cố định cột tên vị trí khi cuộn ngang tiến độ */
+.gt-in{overflow-x:auto}
+.gt-l{position:sticky;left:0;z-index:3;background:#fff;min-width:150px}
+.gt-grp .gt-l,.gt-row .gt-l{background:#fff}
+.khpm-tbl td,.khpm-tbl th{text-align:center;font-size:12px;padding:6px 4px;min-width:44px}
+.khpm-tbl td:nth-child(2){min-width:200px}
+.khpm-tbl .khpm-sec td{background:#E6F4F1;color:#0B5E57;font-weight:700;text-align:left}
+.khpm-plan{background:#EEF6FF}
+.khpm-ok{background:#E3F6EC;color:#136B3D;font-weight:700}
+.khpm-late{background:#FDECEC;color:#B42318;font-weight:700}
+.ui-modal{position:fixed;inset:0;background:rgba(20,30,45,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px}
+.ui-box{background:#E9EEF1;border-radius:18px;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 14px 34px rgba(0,0,0,.25)}
+.ui-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(197,204,211,.7);font-size:17px}
+.ui-x{border:0;background:transparent;font-size:20px;cursor:pointer;color:#1F2A37}
+.ui-body{padding:14px 16px;overflow:auto;flex:1}
+.ui-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid rgba(197,204,211,.7)}
+@media (max-width:860px){
+  .ui-modal{padding:0;align-items:stretch}
+  .ui-box{max-width:none;max-height:none;height:100%;border-radius:0}
+}
 </style>
 </head>
 <body>
@@ -661,6 +687,7 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
     <div id="dnnew" style="display:none"></div>
     <div id="tqtbox" style="display:none"></div>
     <div id="scbox" style="display:none"></div>
+    <div id="khpmbox" style="display:none"></div>
     <div class="panel"><div class="scroll"><table id="tbl"></table></div></div>
     <div id="dash" style="display:none"></div>
     <div id="perm" style="display:none"></div>
@@ -744,6 +771,8 @@ const SHEETS = [
 ["DN_HD","DN HOÁ ĐƠN TỔNG","Kỳ yyyy-mm|Tổng kWh|Tổng tiền (đ)","Kỳ|Tổng kWh|Tổng tiền (đ)"]
 ,
 ["KHO_MA_LOI","KHO MÃ LỖI - HỖ TRỢ SỬA CHỮA","Loại|Hãng|Mã lỗi|Ý nghĩa|Nguyên nhân|Vật tư|Các bước|An toàn","Loại|Hãng|Mã lỗi|Ý nghĩa|Nguyên nhân|Vật tư|Các bước|An toàn"]
+,
+["KHPM","KẾ HOẠCH NĂM (MASTERPLAN)","Năm|Nhóm|Mục|STT|Hạng mục|Nhà thầu|Tần suất|Kế hoạch (JSON)|Thực tế (JSON)","Năm|Nhóm|Mục|STT|Hạng mục|Nhà thầu|Tần suất|KH|TT"]
 ].map(([n,t,h,c]) => ({n, t, h: h.split("|"), c: c.split("|")}));
 
 // Dữ liệu: mỗi sheet là danh sách các dòng (mảng giá trị theo đúng thứ tự cột)
@@ -757,7 +786,7 @@ const GROUPS = [
   ["Tổng quan", ["DASH", "OT_DASH"]],
   ["Nhân sự", ["NHAN_SU", "NS_TRUC", "NS_CHAM"]],
   ["Quản trị", ["PERM", "IMPORT"]],
-  ["Thiết bị & vận hành", ["THIET_BI","CKHT","LICH_BD","BAN_GIAO_CA","OT_DIEU_HOA"]],
+  ["Thiết bị & vận hành", ["KHPM","THIET_BI","CKHT","LICH_BD","BAN_GIAO_CA","OT_DIEU_HOA"]],
   ["Sự cố & sửa chữa", ["SUA_CHUA","PHIEU_SUA_CHUA","KE_PM","KE_HOACH_PM","PHIEU_BAO_TRI"]],
   ["Nhà thầu & thi công", ["NHA_THAU","GIAM_SAT_THI_CONG", "HO_SO_HC", "TQT"]],
   ["Năng lượng & kho", ["DIEN_NUOC","KHO_VAT_TU","NHAP_KHO","BAO_CAO_KPI"]]
@@ -796,9 +825,10 @@ ICON.IMPORT = ICON.IMPORT || SVG('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-
 ICON.KE_PM = ICON.KE_PM || SVG('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>');
 ICON.TQT = ICON.TQT || SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>');
 ICON.SUA_CHUA = ICON.PHIEU_SUA_CHUA;
+ICON.KHPM = ICON.KE_PM;
 ICON.KE_PM = ICON.KE_HOACH_PM;
 ICON.TQT = ICON.HO_SO_HC;
-const LABEL = {DASH:"Dashboard",SUA_CHUA:"Hỗ trợ sửa chữa",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
+const LABEL = {DASH:"Dashboard",SUA_CHUA:"Hỗ trợ sửa chữa",KHPM:"Kế hoạch năm",TQT:"Hồ sơ TQT",KE_PM:"Kế hoạch và công tác PM",IMPORT:"Nhập dữ liệu Excel",LICH_BD:"Lịch bảo trì bảo dưỡng",HO_SO_HC:"Hồ sơ hoàn công",NHAN_SU:"Hồ sơ nhân sự",NS_TRUC:"Lịch trực ca",NS_CHAM:"Chấm công",CKHT:"Bảo trì bảo dưỡng",NHAP_KHO:"Nhập kho",OT_DASH:"Dashboard lịch OT điều hoà",PERM:"Phân quyền",OT_DIEU_HOA:"Lịch OT điều hoà",THIET_BI:"Thiết bị",CHECKLIST:"Checklist",BAN_GIAO_CA:"Bàn giao ca",SU_CO:"Sự cố",PHIEU_SUA_CHUA:"Phiếu sửa chữa",KE_HOACH_PM:"Kế hoạch PM",PHIEU_BAO_TRI:"Phiếu bảo trì",NHA_THAU:"Nhà thầu",GIAM_SAT_THI_CONG:"Giám sát thi công",DIEN_NUOC:"Điện nước",KHO_VAT_TU:"Kho vật tư",BAO_CAO_KPI:"Báo cáo KPI"};
 const BAD = /Hư hỏng|Sự cố|Khẩn|Trễ|Chưa khắc phục|Từ chối|Không đạt|Ngừng|Quá hạn|Thiếu/;
 const OK = /Finished|Đủ|Hoàn|Đạt|Đóng|Hoạt động|Thấp|Tốt|Đang hợp tác|Đã khắc phục|Đã duyệt|Đã xác nhận|Đã đóng/;
 const WARN = /Theo dõi|Cao|Chờ|Trung bình|Đang|Cần|Mới|Tiếp nhận|Đến hạn|Đã lên lịch|Đăng ký|Chưa/;
@@ -1017,7 +1047,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.9";
+const APP_VERSION = "v2.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -1284,11 +1314,11 @@ async function upRun(){
     text = text.replace(/const APP_VERSION = "[^"]*";/, 'const APP_VERSION = "' + c.ver + '";');
     let p = null, lastCode = 0;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html?ref=main", {headers});
+      const g = await fetch("https://api.github.com/repos/" + c.repo + "/contents/public/index.html?ref=main", {headers});
       if (!g.ok) throw new Error("Không đọc được index.html trên GitHub (mã " + g.status + "). Kiểm tra token và tên kho.");
       const j = await g.json();
       const b64 = btoa(unescape(encodeURIComponent(text)));
-      p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/index.html", {
+      p = await fetch("https://api.github.com/repos/" + c.repo + "/contents/public/index.html", {
         method: "PUT", headers: Object.assign({"Content-Type": "application/json"}, headers),
         body: JSON.stringify({message: "Cap nhat " + c.ver, content: b64, sha: j.sha, branch: "main"})
       });
@@ -1462,44 +1492,41 @@ function otValues(p){
 function otParseOcr(text){
   const t = String(text || "").replace(/\r/g, "");
   const lines = t.split("\n").map(s => s.replace(/\t/g, " ").trim());
-  const LABEL = /^(request type|area\/floor\/seat|from time|to time|approver|department|project code|ot members|other information|attachment)\b/i;
-  const JUNK = /^(reassign|reply|forward|dear |this email|has created|ssc|to\b|fri |thu |mon |tue |wed |sat |sun |\d+\s*$|translate|never translate|subject|from:|sent:)/i;
+  const LABEL_WORD = /^(request type|area\/floor\/seat|from time|to time|approver|department|project code|ot members|other information|attachment)\b/i;
+  const JUNK = /^(reassign|reply|forward|dear\b|this email|has created|ssc|to\b|fri\b|thu\b|mon\b|tue\b|wed\b|sat\b|sun\b|translate|never translate|subject|from:|sent:|ticket\b|sscc|vi \w+ \w+ has created|booking air)/i;
   const DT = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s+(\d{1,2})[:.](\d{2})/g;
-  // Tất cả ngày giờ trong nội dung, sắp theo thời gian: bắt đầu = sớm nhất, kết thúc = muộn nhất
-  const dts = []; let mm; const src = t;
-  while ((mm = DT.exec(src)) !== null) {
+  const dts = []; let mm;
+  while ((mm = DT.exec(t)) !== null) {
     const d = new Date(+mm[3], +mm[1] - 1, +mm[2], +mm[4], +mm[5]);
     if (!isNaN(d.getTime())) dts.push({d, s: otDateFromParts(mm[1], mm[2], mm[3]) + " " + mm[4].padStart(2, "0") + ":" + mm[5]});
   }
   dts.sort((a, b) => a.d - b.d);
   const start = dts.length ? dts[0].s : "";
   const end = dts.length > 1 ? dts[dts.length - 1].s : "";
-  // Giá trị đứng cùng dòng với nhãn (copy kiểu bảng)
-  const inline = label => {
-    const re = new RegExp("^" + label + "\\s*[:|]?\\s*(.+)$", "i");
-    for (const ln of lines) { const m = re.exec(ln); if (m) { const v = m[1].replace(/\(.*?\)/g, "").trim(); if (v && !LABEL.test(v) && !/^\d{1,2}[\/.-]\d{1,2}/.test(v)) return v; } }
-    return "";
-  };
-  let area = inline("Area\\/Floor\\/Seat"), dept = inline("Department"), approver = inline("Approver"), project = inline("Project Code");
-  let members = "";
-  const mLine = lines.find(ln => /^ot members/i.test(ln) && /\d+/.test(ln));
-  if (mLine) members = (mLine.match(/(\d+)\s*$/) || [""])[0];
-  // Nếu copy theo cột (nhãn một khối, giá trị một khối): lấy giá trị theo thứ tự
-  const colMode = [area, dept, approver, project].some(v => v === "" || LABEL.test(v));
-  if (colMode) {
-    let st = lines.findIndex(ln => /^attachment\b/i.test(ln));
-    if (st < 0) st = 0; else st += 1;
-    const vals = lines.slice(st).filter(ln => ln && !LABEL.test(ln) && !JUNK.test(ln) && !/\(mm|hh:mm\)/i.test(ln) && !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(ln) && !/^\d+$/.test(ln));
-    const cols = vals.filter(v => /[A-Za-zÀ-ỹ]/.test(v) || /\d/.test(v));
-    area = cols[0] || ""; dept = cols[1] || ""; approver = cols[2] || ""; project = cols[3] || "";
-    if (!members) members = (lines.find(ln => /^\d+$/.test(ln) && +ln > 0 && +ln < 1000) || "");
-  }
+  // Gom giá trị: bỏ phần nhãn ở đầu dòng nếu copy kiểu cùng dòng
+  const cands = [];
+  lines.forEach(ln => {
+    if (!ln) return;
+    let v = ln.replace(/^(area\/floor\/seat|department|approver|project code|ot members|other information|attachment|request type|from time|to time)\s*[:|]?\s*(\((mm|dd)[^)]*\))?\s*/i, "").replace(/\((mm|hh)[^)]*\)/ig, "").trim();
+    if (!v || LABEL_WORD.test(v) || JUNK.test(v) || /has created|with details|as follow|ticket \d/i.test(v)) return;
+    if (/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/.test(v)) return;
+    if (/^(hh:mm|dd\/mm|mm\/dd)/i.test(v)) return;
+    cands.push(v);
+  });
+  const uniq = [...new Set(cands)];
+  const dept = uniq.find(v => /^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+$/.test(v)) || "";
+  const project = uniq.find(v => /\b20\d{2}\b/.test(v) && !/ - /.test(v) && v !== dept) || "";
+  const approver = uniq.find(v => v !== dept && v !== project && (/ - /.test(v) || (/^[\p{L} .-]+$/u.test(v) && v.split(/\s+/).length >= 2))) || "";
+  const members = (uniq.find(v => /^\d{1,3}$/.test(v) && +v > 0) || "");
+  const rest = uniq.filter(v => v !== dept && v !== project && v !== approver && v !== members && !/^\d+$/.test(v) && !/booking/i.test(v));
+  const area = rest.find(v => /khoang|khoảng|tầng|tang|khu|phòng|phong|nice|floor|seat|kế toán|ke toan/i.test(v)) || rest[0] || "";
   const tk = /Ticket\s*(\d{5,})/i.exec(t);
   const cr = /([^\n:]+?)\s+has created/i.exec(t);
+  const rq = /Booking Air Conditioner[^\n,]*/i.exec(t);
   return {
     ticket: tk ? tk[1] : "",
     creator: cr ? cr[1].replace(/[\[\]<>]/g, "").trim() : "",
-    reqType: inline("Request type") || (/Booking Air Conditioner[^\n]*/i.exec(t) || [""])[0].trim(),
+    reqType: rq ? rq[0].trim() : "",
     area, start, end, approver, dept, project, members,
     other: "", note: ""
   };
@@ -1613,6 +1640,197 @@ async function otXlImport(input){
   if (!confirm(`Nhập ${good.length} bản ghi OT` + (bad.length ? `, bỏ qua ${bad.length} dòng lỗi:\n` + bad.slice(0, 8).join("\n") : "") + ". Tiếp tục?")) return;
   good.forEach(row => DB.OT_DIEU_HOA.push(row));
   render(); toast(`Đã nhập ${good.length} bản ghi OT`);
+}
+
+/* ===== Kế hoạch năm (Masterplan): Vận hành và Bảo trì, nhiều năm ===== */
+const KHPM_CODES = ["D", "W", "1T", "3T", "6T", "12T", "24T", "36T", "R"];
+const khpm = {year: "", nhom: "VH"};
+function khpmNow(){ const d = vnNow(); return {y: d.getFullYear(), m: d.getMonth() + 1}; }
+async function khpmImport(input){
+  const f = input.files && input.files[0]; input.value = "";
+  if (!f) return;
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được nhập kế hoạch năm."); return; }
+  let X; try { X = await loadXLSX(); } catch (e) { showWarn("Không tải được thư viện Excel."); return; }
+  const wb = X.read(await f.arrayBuffer(), {type: "array"});
+  const parsed = []; let year = "";
+  wb.SheetNames.forEach(sn => {
+    const nhom = /vận hành/i.test(sn) ? "VH" : (/bảo trì/i.test(sn) ? "BT" : "");
+    if (!nhom) return;
+    const rows = X.utils.sheet_to_json(wb.Sheets[sn], {header: 1, defval: ""});
+    const my = /(\d{4})/.exec(String((rows[1] || [])[0] || ""));
+    if (my && !year) year = my[1];
+    let sec = "";
+    for (let i = 6; i < rows.length; i++) {
+      const r = rows[i];
+      const a = String(r[0] ?? "").trim(), b = String(r[1] ?? "").trim(), c = String(r[2] ?? "").trim(), d = String(r[3] ?? "").trim();
+      const kh = []; for (let m = 0; m < 12; m++) kh.push(String(r[4 + 2 * m] ?? "").trim());
+      if (!b) continue;
+      if (!c && !d && !kh.some(v => v !== "")) { sec = b; continue; }
+      parsed.push({nhom: nhom, muc: sec, stt: a, hang: b, nt: c, ts: d, kh: kh});
+    }
+  });
+  if (!year) { showWarn("Không xác định được năm trong file (dòng 'TỪ NGÀY ...')."); return; }
+  if (!parsed.length) { showWarn("Không đọc được hạng mục nào trong file."); return; }
+  DB.KHPM = DB.KHPM || [];
+  const keep = {};
+  DB.KHPM.filter(r => r[0] === year).forEach(r => { keep[[r[1], r[2], r[3], r[4]].join("|")] = r[8]; });
+  if (!confirm(`Nhập ${parsed.length} hạng mục cho năm ${year}. Thực tế đã nhập sẽ được giữ lại khi trùng hạng mục. Tiếp tục?`)) return;
+  DB.KHPM = DB.KHPM.filter(r => r[0] !== year);
+  parsed.forEach(p => {
+    const key = [p.nhom, p.muc, p.stt, p.hang].join("|");
+    DB.KHPM.push([year, p.nhom, p.muc, p.stt, p.hang, p.nt, p.ts, JSON.stringify(p.kh), keep[key] || JSON.stringify(Array(12).fill(""))]);
+  });
+  khpm.year = year;
+  render(); toast(`Đã nhập ${parsed.length} hạng mục năm ${year}`);
+}
+function khpmEdit(idx, m){
+  if (!ROLES[user.role].edit) { showWarn("Tài khoản này không có quyền nhập thực tế."); return; }
+  const r = DB.KHPM[idx]; if (!r) return;
+  const tt = JSON.parse(r[8] || "[]"); while (tt.length < 12) tt.push("");
+  const v = prompt(`Thực tế tháng ${m + 1} (ngày làm, người làm, ghi chú). Để trống để xoá:`, tt[m] || "");
+  if (v === null) return;
+  tt[m] = v.trim(); r[8] = JSON.stringify(tt); render();
+}
+function khpmPushMonth(m){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được đưa mốc vào Lịch bảo trì."); return; }
+  const y = khpm.year;
+  const mm = String(m + 1).padStart(2, "0");
+  const date = `${y}-${mm}-01`;
+  const sLB = SHEETS.find(x => x.n === "LICH_BD");
+  const todo = DB.KHPM.filter(r => r[0] === y).map(r => ({r, kh: (JSON.parse(r[7] || "[]"))[m] || ""})).filter(x => x.kh && x.kh !== "D" && x.kh !== "R");
+  if (!todo.length) { showWarn("Tháng này không có mốc nào cần đưa vào Lịch (mốc D và R không tạo công việc riêng)."); return; }
+  if (!confirm(`Đưa ${todo.length} mốc tháng ${m + 1}/${y} vào Lịch bảo trì (ngày 01/${mm}/${y}). Mốc đã có sẵn sẽ không tạo thêm. Tiếp tục?`)) return;
+  let added = 0;
+  DB.HM_BD = DB.HM_BD || []; DB.LICH_BD = DB.LICH_BD || [];
+  todo.forEach(({r}) => {
+    let h = DB.HM_BD.find(x => x[2] === r[4] && x[3] === r[5]);
+    if (!h) { h = [lbNextId("HM-", DB.HM_BD), r[2], r[4], r[5], r[6], "Từ kế hoạch năm " + y]; DB.HM_BD.push(h); }
+    if (DB.LICH_BD.some(x => x[2] === h[0] && x[1] === date)) return;
+    const row = Array(sLB.c.length).fill("");
+    row[0] = lbNextId("LB-", DB.LICH_BD); row[1] = date; row[2] = h[0]; row[3] = h[2];
+    row[sLB.c.length - 1] = "Từ kế hoạch năm " + y;
+    DB.LICH_BD.push(row); added++;
+  });
+  render(); toast(`Đã đưa ${added} công việc vào Lịch bảo trì tháng ${m + 1}`);
+}
+function khpmSaveDuyet(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được ghi người duyệt."); return; }
+  const nguoi = (document.getElementById("kd_nguoi") || {value: ""}).value.trim();
+  const ngay = (document.getElementById("kd_ngay") || {value: ""}).value;
+  DB.KHPM_DUYET = DB.KHPM_DUYET || [];
+  const i = DB.KHPM_DUYET.findIndex(r => r[0] === khpm.year);
+  const row = [khpm.year, nguoi, ngay];
+  if (i >= 0) DB.KHPM_DUYET[i] = row; else DB.KHPM_DUYET.push(row);
+  render(); toast("Đã ghi người duyệt");
+}
+async function khpmExport(){
+  let X; try { X = await loadXLSX(); } catch (e) { showWarn("Không tải được thư viện Excel."); return; }
+  const head = ["Nhóm", "Mục", "STT", "Hạng mục", "Nhà thầu", "Tần suất"];
+  for (let m = 1; m <= 12; m++) head.push("T" + m + " KH", "T" + m + " TT");
+  const aoa = [["KẾ HOẠCH NĂM " + khpm.year], head];
+  DB.KHPM.filter(r => r[0] === khpm.year).forEach(r => {
+    const kh = JSON.parse(r[7] || "[]"), tt = JSON.parse(r[8] || "[]"), row = [r[1] === "VH" ? "Vận hành" : "Bảo trì", r[2], r[3], r[4], r[5], r[6]];
+    for (let m = 0; m < 12; m++) row.push(kh[m] || "", tt[m] || "");
+    aoa.push(row);
+  });
+  const d = DB.KHPM_DUYET && DB.KHPM_DUYET.find(x => x[0] === khpm.year);
+  if (d) aoa.push([], ["Người duyệt", d[1], "Ngày duyệt", d[2]]);
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), "KH " + khpm.year);
+  const arr = X.write(wb, {bookType: "xlsx", type: "array"});
+  const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  await saveFileAs(new Blob([arr], {type: mime}), `ke-hoach-nam-${khpm.year}.xlsx`, "Excel (xlsx)", mime, ".xlsx");
+}
+function khpmHtml(){
+  DB.KHPM = DB.KHPM || []; DB.KHPM_DUYET = DB.KHPM_DUYET || [];
+  const years = [...new Set(DB.KHPM.map(r => r[0]))].sort();
+  const can = dnBillCan(), canTT = !!ROLES[user.role].edit;
+  if (!years.length) return `<div class="dcard"><h3>Kế hoạch năm</h3><p class="muted">Chưa có kế hoạch. ${can ? "Bấm Nhập file Excel để nạp kế hoạch." : ""}</p>${can ? `<label class="btn primary" style="cursor:pointer">Nhập file Excel kế hoạch<input type="file" accept=".xlsx,.xls" style="display:none" onchange="khpmImport(this)"></label>` : ""}</div>`;
+  if (!years.includes(khpm.year)) khpm.year = years[years.length - 1];
+  const now = khpmNow();
+  const rows = DB.KHPM.filter(r => r[0] === khpm.year && r[1] === khpm.nhom);
+  const idxOf = r => DB.KHPM.indexOf(r);
+  let planned = 0, done = 0, late = 0;
+  const body = [];
+  let lastMuc = null;
+  rows.forEach(r => {
+    if (r[2] !== lastMuc) { body.push(`<tr class="khpm-sec"><td colspan="${6 + 12}">${esc(r[2])}</td></tr>`); lastMuc = r[2]; }
+    const kh = JSON.parse(r[7] || "[]"), tt = JSON.parse(r[8] || "[]");
+    const cells = [];
+    for (let m = 0; m < 12; m++) {
+      const past = (+khpm.year < now.y) || (+khpm.year === now.y && m + 1 < now.m);
+      if (kh[m]) planned++;
+      if (kh[m] && tt[m]) done++;
+      const isLate = !!kh[m] && !tt[m] && past;
+      if (isLate) late++;
+      const cls = tt[m] ? "khpm-ok" : (isLate ? "khpm-late" : (kh[m] ? "khpm-plan" : ""));
+      const label = tt[m] ? esc(tt[m]) : (kh[m] ? esc(kh[m]) : "");
+      cells.push(`<td class="${cls}" ${canTT && kh[m] ? `style="cursor:pointer" onclick="khpmEdit(${idxOf(r)}, ${m})"` : ""} title="${esc(kh[m] || "")}">${label}</td>`);
+    }
+    body.push(`<tr><td>${esc(r[3])}</td><td style="text-align:left">${esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td>${cells.join("")}</tr>`);
+  });
+  const duyet = DB.KHPM_DUYET.find(x => x[0] === khpm.year) || [khpm.year, "", ""];
+  const tabs = ["VH", "BT"].map(n => `<button class="btn ${khpm.nhom === n ? "primary" : "ghost"}" onclick="khpm.nhom='${n}';render()">${n === "VH" ? "Vận hành" : "Bảo trì"}</button>`).join(" ");
+  return `<div class="dcard" style="margin-bottom:14px"><div class="bthead"><div class="bttl"><span class="tico">${ICON.KHPM}</span><div><b>Kế hoạch năm ${khpm.year}</b><small class="muted">Kế hoạch (ký hiệu) và thực tế theo tháng. Ô đỏ: quá hạn chưa làm.</small></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${years.map(y => `<button class="btn ${y === khpm.year ? "primary" : "ghost"}" onclick="khpm.year='${y}';render()">${y}</button>`).join(" ")}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">${tabs}
+      <span class="muted" style="margin-left:auto">Đã làm ${done}/${planned} mốc · Trễ ${late}</span>
+      ${can ? `<label class="btn ghost" style="cursor:pointer">Nhập file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="khpmImport(this)"></label>
+      <select class="in" id="kpPushM" style="width:auto">${Array.from({length: 12}, (_, i) => `<option value="${i}" ${i === (khpm.push ?? now.m - 1) ? "selected" : ""}>Tháng ${i + 1}</option>`).join("")}</select>
+      <button class="btn primary" onclick="khpmPushMonth(+document.getElementById('kpPushM').value)">Đưa mốc tháng vào Lịch</button>` : ""}
+      <button class="btn ghost" onclick="khpmExport()">Xuất Excel</button></div>
+    <div style="overflow-x:auto;margin-top:10px"><table class="btt khpm-tbl"><thead><tr><th>STT</th><th>Hạng mục</th><th>Nhà thầu</th><th>Tần suất</th>${Array.from({length: 12}, (_, i) => `<th>T${i + 1}</th>`).join("")}</tr></thead><tbody>${body.join("")}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Ký hiệu: D hằng ngày · W hằng tuần · 1T hằng tháng · 3T quý · 6T nửa năm · 12T năm · 24T, 36T nhiều năm · R theo thực tế. Chạm vào ô có ký hiệu để nhập thực tế.</p>
+  </div>
+  <div class="dcard"><h3>Người duyệt kế hoạch</h3>
+    ${can ? `<div class="ckmeta"><label>Người duyệt<input class="in" id="kd_nguoi" value="${esc(duyet[1])}"></label><label>Ngày duyệt<input class="in" type="date" id="kd_ngay" value="${esc(duyet[2])}"></label></div><div style="margin-top:10px"><button class="btn primary" onclick="khpmSaveDuyet()">Ghi nhận</button></div>` : `<p class="muted">${duyet[1] ? `Người duyệt: ${esc(duyet[1])} · ${esc(duyet[2])}` : "Chưa ghi nhận người duyệt."}</p>`}
+  </div>`;
+}
+
+/* ===== Khung form thêm mới dùng chung ===== */
+function uiModal(title, bodyHtml, onSave){
+  uiClose(true);
+  const o = document.createElement("div");
+  o.id = "uiModal"; o.className = "ui-modal";
+  o.innerHTML = `<div class="ui-box"><div class="ui-head"><b>${esc(title)}</b><button class="ui-x" onclick="uiClose()" aria-label="Đóng">✕</button></div>
+    <div class="ui-body">${bodyHtml}</div>
+    <div class="ui-foot"><button class="btn ghost" onclick="uiClose()">Huỷ</button><button class="btn primary" id="uiSave">Lưu</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelectorAll("input,select,textarea").forEach(el => { el.dataset.init = el.value; });
+  document.getElementById("uiSave").onclick = () => { if (onSave) onSave(); };
+}
+function uiDirty(){
+  const o = document.getElementById("uiModal"); if (!o) return false;
+  return [...o.querySelectorAll("input,select,textarea")].some(el => el.value !== (el.dataset.init ?? el.value));
+}
+function uiClose(force){
+  const o = document.getElementById("uiModal"); if (!o) return;
+  if (!force && uiDirty() && !confirm("Bỏ các thay đổi chưa lưu?")) return;
+  o.remove();
+}
+function hrTechNames(){
+  return DB.NHAN_SU.filter(r => ["Kỹ thuật viên", "Giám sát kỹ thuật"].includes(r[3])).map(r => r[1]).filter(Boolean);
+}
+function lbOpenAddOcc(){
+  if (!dnBillCan() && !ROLES[user.role].edit) { showWarn("Tài khoản này không có quyền thêm công việc."); return; }
+  const d = vnNow(), pad = n => String(n).padStart(2, "0");
+  const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const body = `<div class="ckmeta">
+    <label>Ngày<input class="in" id="lbDate" type="date" value="${today}"></label>
+    <label>Hạng mục<select class="in" id="lbHm">${DB.HM_BD.map(h => `<option value="${esc(h[0])}">${esc(h[2])}</option>`).join("")}</select></label>
+    <label>Ca làm việc<select class="in" id="lbCa"><option>Sáng</option><option>Chiều</option><option>Đêm</option></select></label>
+    <label>Tầng${listAdd("lbFloor", "Tầng 1", LB_TANG_BASE, "Chọn tầng", DB.LICH_BD.map(r => r[5]))}</label>
+    <label>Tòa nhà${listAdd("lbTower", "Tòa nhà 5 tầng", LB_TOA_BASE, "Chọn tòa nhà", DB.LICH_BD.map(r => r[6]))}</label>
+    <label>Người thực hiện <small class="muted">(bắt buộc, từ hồ sơ nhân sự)</small><input class="in" id="lbPerson" list="lbPersonList" placeholder="Chọn người thực hiện"><datalist id="lbPersonList">${hrTechNames().map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
+  </div>`;
+  uiModal("Thêm công việc vào lịch", body, () => {
+    const p = (document.getElementById("lbPerson") || {value: ""}).value.trim();
+    if (!p) { showWarn("Chọn người thực hiện (bắt buộc)."); return; }
+    if (!hrTechNames().includes(p)) { showWarn("Người thực hiện phải có trong hồ sơ nhân sự (kỹ thuật viên hoặc giám sát kỹ thuật)."); return; }
+    const before = DB.LICH_BD.length;
+    lbAddOcc();
+    if (DB.LICH_BD.length > before) uiClose(true);
+  });
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
@@ -2463,9 +2681,21 @@ function render(){
   document.getElementById("dnnew").style.display = "none";
   document.getElementById("tqtbox").style.display = "none";
   document.getElementById("scbox").style.display = "none";
+  document.getElementById("khpmbox").style.display = "none";
   document.getElementById("hcExportBtn").style.display = cur === "HO_SO_HC" ? "" : "none";
   const nsPg = cur === "NS_TRUC" || cur === "NS_CHAM";
   document.getElementById("nsbox").style.display = nsPg ? "block" : "none";
+  if (cur === "KHPM") {
+    ["dash","perm","otdash","khosum","dnsum","ckht","lichbd","impbox","kepm","dnnew","tqtbox","scbox"].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = "none"; });
+    document.querySelector(".actions").style.display = "none";
+    document.getElementById("kpis").style.display = "none";
+    document.querySelector(".panel").style.display = "none";
+    document.getElementById("khpmbox").style.display = "block";
+    document.getElementById("title").innerHTML = tIcon("KHPM") + "Kế hoạch năm";
+    document.getElementById("sub").textContent = "Kế hoạch bảo trì và vận hành nhiều năm, theo tháng";
+    renderNav(); document.getElementById("khpmbox").innerHTML = khpmHtml();
+    return;
+  }
   if (cur === "SUA_CHUA") {
     ["dash","perm","otdash","khosum","dnsum","ckht","lichbd","impbox","kepm","dnnew","tqtbox"].forEach(id => document.getElementById(id).style.display = "none");
     document.querySelector(".actions").style.display = "none";
@@ -3454,16 +3684,7 @@ function renderLBD(){
     <datalist id="lbNames">${names}</datalist><datalist id="lbTang">${tangOpts}</datalist><datalist id="lbToa">${toaOpts}</datalist>
   </div>
   <div class="ckmeta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
-    <div class="dcard"><h3>Thêm công việc vào lịch</h3>
-      <div class="ckmeta">
-        <label>Ngày<input class="in" id="lbDate" type="date" value="${lb.sel ? lbDate(lb.sel) : today}"></label>
-        <label>Hạng mục<select class="in" id="lbHm">${DB.HM_BD.map(h => `<option value="${esc(h[0])}">${esc(h[2])}</option>`).join("")}</select></label>
-        <label>Ca làm việc<select class="in" id="lbCa"><option>Sáng</option><option>Chiều</option><option>Đêm</option></select></label>
-        <label>Tầng${listAdd("lbFloor", "Tầng 1", LB_TANG_BASE, "Chọn tầng", DB.LICH_BD.map(r => r[5]))}</label>
-        <label>Tòa nhà${listAdd("lbTower", "Tòa nhà 5 tầng", LB_TOA_BASE, "Chọn tòa nhà", DB.LICH_BD.map(r => r[6]))}</label>
-        <label>Người thực hiện<input class="in" id="lbPerson" list="lbNames"></label>
-      </div>
-      <div style="margin-top:12px"><button class="btn primary" onclick="lbAddOcc()">Thêm vào lịch</button></div></div>
+    <div style="grid-column:1/-1"><button class="btn primary" onclick="lbOpenAddOcc()">+ Thêm công việc vào lịch</button></div>
     <div class="dcard"><h3>Thêm hạng mục bảo trì</h3>
       <div class="ckmeta">
         <label>Nhóm hệ thống<input class="in" id="hmGroup" placeholder="Ví dụ: HỆ THỐNG ĐIỆN"></label>
@@ -4257,7 +4478,7 @@ function renderTable(){
 }
 function renderOTDash(){
   const s = SHEETS.find(x => x.n === "OT_DIEU_HOA");
-  const iL = s.c.indexOf("Vị trí"), iH = s.c.indexOf("Tổng thời gian OT"), iP = s.c.indexOf("Số người OT"), iS = s.c.indexOf("Tình trạng");
+  const iL = 2, iH = 3, iP = 4, iS = 10;
   const all = DB.OT_DIEU_HOA;
   if (!all.length) { document.getElementById("otdash").innerHTML = NONE; return; }
   const loc = {};
@@ -4272,7 +4493,7 @@ function renderOTDash(){
   const pending = all.filter(r => /Chờ duyệt/.test(r[iS] || "")).length;
   const sts = [...new Set(all.map(r => r[iS] || "Chưa rõ"))];
   const maxH = Math.max(...e.map(([, x]) => x.h), 1);
-  const kpis = [["", all.length, "Ca OT"], ["", totH, "Tổng giờ OT"], ["", totP, "Tổng người OT"], ["warn", pending, "Chờ xử lý"]];
+  const kpis = [["", all.length, "Ca OT"], ["", Math.round(totH), "Tổng giờ OT"], ["", totP, "Tổng người OT"], ["warn", pending, "Chờ xử lý"]];
   document.getElementById("otdash").innerHTML =
     `<section class="kpis">${kpis.map(([c, n, l]) => `<div class="kpi ${c}"><b>${n}</b><span>${l}</span></div>`).join("")}</section>
      <div class="dgrid" style="margin-bottom:14px">
@@ -4328,20 +4549,27 @@ function ganttHtml(rows, locs, locOf, iS, start, days, span){
     return `<div class="gt-d ${w === 0 ? "cn" : ""}" style="width:${100 / days}%"><b>${d}</b><small>${WDN[w]}</small></div>`;
   }).join("");
   let body = "";
-  locs.forEach(k => {
+  const famOf = k => { const m = /khoang\s*(\d+)/i.exec(String(k || "")); return m ? "Khoang " + m[1] : "Vị trí khác"; };
+  const famList = [...new Set(locs.map(famOf))].sort();
+  famList.forEach(f => {
+    const subs = locs.filter(k => famOf(k) === f);
+    let fam = "";
+    subs.forEach(k => {
     const items = rows.filter(x => locOf(x) === k).sort((a, b) => a.s - b.s);
     if (!items.length) return;
     const s0 = Math.min(...items.map(x => x.s)), e0 = Math.max(...items.map(x => x.e));
     const a0 = Math.max(s0, start), b0 = Math.min(e0, start + span);
-    body += `<div class="gt-grp"><div class="gt-l"><span class="gt-caret">▾</span><b>${esc(k)}</b><small> · ${items.length} ca</small></div>
+    fam += `<div class="gt-grp"><div class="gt-l"><span class="gt-caret">▾</span><b>${esc(k)}</b><small> · ${items.length} ca</small></div>
       <div class="gt-r" style="${gridBg}">${todayLine}<div class="gt-sum" style="left:${pct(a0)}%;width:${Math.max(pct(b0) - pct(a0), 0.5)}%"></div></div></div>`;
     items.forEach(x => {
       const st = x.r[iS] || "", col = tone(st) === "ok" ? "#17703A" : "#A4560A";
       const a = Math.max(x.s, start), b = Math.min(x.e, start + span);
-      body += `<div class="gt-row"><div class="gt-l gt-sub"><b>${esc(x.r[9] || "Chưa có ticket")}</b><small>${esc(x.r[0].slice(0, 10))} ${esc(x.r[0].slice(11))}–${esc(x.r[1].slice(11))} · ${num(x.r[3])} giờ</small></div>
+      fam += `<div class="gt-row"><div class="gt-l gt-sub"><b>${esc(x.r[2] || "Chưa rõ")}</b><small>Từ giờ: ${esc(x.r[0])} · Đến giờ: ${esc(x.r[1])}</small></div>
         
         <div class="gt-r" style="${gridBg}">${todayLine}<div class="gt-bar" style="left:${pct(a)}%;width:${Math.max(pct(b) - pct(a), 0.4)}%;background:${col}" title="${esc(x.r[0] + " → " + x.r[1])}"></div></div></div>`;
     });
+    });
+    if (fam) body += `<div class="gt-fam"><b>${esc(f)}</b></div>` + fam;
   });
   return `<div class="gt-wrap"><div class="gt-in">
     <div class="gt-row gt-head"><div class="gt-l">Thông tin ticket</div><div class="gt-r gt-days">${head}</div></div>
@@ -4353,7 +4581,7 @@ function renderOTMonth(){
   let box = document.getElementById("otmonth");
   if (!box) { box = document.createElement("div"); box.id = "otmonth"; document.getElementById("otdash").appendChild(box); }
   const s = SHEETS.find(x => x.n === "OT_DIEU_HOA");
-  const iL = s.c.indexOf("Vị trí"), iS = s.c.indexOf("Tình trạng");
+  const iL = 2, iS = 10;
   const locOf = x => (x.r[iL] || "").trim() || "Chưa rõ";
   const start = new Date(otM.y, otM.m, 1).getTime(), end = new Date(otM.y, otM.m + 1, 1).getTime();
   const span = end - start, days = new Date(otM.y, otM.m + 1, 0).getDate();
@@ -4401,9 +4629,10 @@ function renderOTMonth(){
         <span class="pill ${tone(x.r[iS])}">${esc(x.r[iS] || "")}</span></li>`).join("")}</ul></div></div>`;
   }).join("") : '<div class="none">Không có ca OT trong tháng này.</div>';
   box.innerHTML = `<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px">${otImpBtns()}<button class="btn primary" onclick="otAddFromDash()">+ Thêm bản ghi</button></div><div class="dgrid" style="margin-top:14px">
-    <div class="dcard wide"><h3>Tiến độ thời gian theo vị trí</h3>${ganttHtml(rows, locs, locOf, iS, start, days, span)}</div></div>`;
+    <div class="dcard wide"><h3>Tiến độ thời gian theo vị trí</h3>${ganttHtml(rows, locs, locOf, iS, start, days, span)}</div>
+</div>`;
 }
-setInterval(() => { if (cur === "OT_DASH") { renderOTDash(); renderOTMonth(); } if (cur === "OT_DIEU_HOA") renderTable(); }, 60000);
+setInterval(() => { if (cur === "OT_DASH") { renderOTDash(); renderOTMonth(); } if (cur === "OT_DIEU_HOA") renderTable(); scrubUndefined(); }, 60000);
 
 const PAL = ["#0F766E","#F5A623","#2F6FB0","#7A5AF8","#17703A","#A4560A","#5F6E72"];
 const colOf = (s, name) => SHEETS.find(x => x.n === s).c.indexOf(name);
@@ -4820,6 +5049,64 @@ function scrubUndefined(){
 const __renderBase = render;
 render = function(){ __renderBase(); scrubUndefined(); sessionTouch(); const oi = document.getElementById("otImp"); if (oi) oi.innerHTML = cur === "OT_DIEU_HOA" ? otImpBtns() : ""; };
 
+
+let user = null; // người đang đăng nhập (khai báo trước khi dùng)
+/* ===== Dữ liệu dùng chung trên Cloudflare D1 (bắt buộc có mạng) ===== */
+const CLOUD = {ready: false, snap: {}, timer: null};
+function cloudWait(html){
+  let o = document.getElementById("cloudWait");
+  if (!o) { o = document.createElement("div"); o.id = "cloudWait"; o.style.cssText = "position:fixed;inset:0;background:#E9EEF1;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:16px;color:#1F2A37"; document.body.appendChild(o); }
+  o.innerHTML = html || "Đang tải dữ liệu từ máy chủ...";
+}
+function cloudHide(){ const o = document.getElementById("cloudWait"); if (o) o.remove(); }
+function cloudKeys(){
+  const out = {USERS: JSON.stringify(USERS)};
+  Object.keys(DB).forEach(k => { out["DB:" + k] = JSON.stringify(DB[k]); });
+  return out;
+}
+async function cloudLoad(){
+  cloudWait();
+  try {
+    const r = await fetch("/api/data", {headers: {"X-Massda": "1"}});
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.message || ("HTTP " + r.status));
+    const rows = j.rows || [];
+    rows.forEach(x => {
+      try {
+        const val = JSON.parse(x.v);
+        if (x.k === "USERS") USERS.splice(0, USERS.length, ...val);
+        else if (x.k.indexOf("DB:") === 0) DB[x.k.slice(3)] = val;
+        CLOUD.snap[x.k] = x.v;
+      } catch (e) {}
+    });
+    CLOUD.ready = true;
+    cloudHide();
+    if (user) render();
+    if (!rows.length) cloudSchedule();
+  } catch (e) {
+    cloudWait('<div><b>Không kết nối được máy chủ dữ liệu.</b><br>App cần có mạng để làm việc.<br><small>' + String(e.message || e) + '</small><br><br><button class="btn primary" onclick="cloudLoad()">Thử lại</button></div>');
+  }
+}
+async function cloudSave(){
+  if (!CLOUD.ready) return;
+  const cur = cloudKeys();
+  const changed = Object.keys(cur).filter(k => CLOUD.snap[k] !== cur[k]);
+  try {
+    for (const k of changed) {
+      const r = await fetch("/api/data", {method: "POST", headers: {"Content-Type": "application/json", "X-Massda": "1"}, body: JSON.stringify({k: k, v: cur[k]})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.message || ("HTTP " + r.status));
+      CLOUD.snap[k] = cur[k];
+    }
+  } catch (e) {
+    showWarn("Chưa lưu được lên máy chủ (" + (e.message || e) + "). App sẽ thử lại sau 5 giây.");
+    clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudSave, 5000);
+  }
+}
+function cloudSchedule(){ clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudSave, 1200); }
+const __renderCloudBase = render;
+render = function(){ if (!CLOUD.ready || !user) return; __renderCloudBase(); cloudSchedule(); };
+cloudLoad();
 /* Giữ phiên đăng nhập khi chuyển app trên điện thoại (hết hạn sau 15 phút không dùng) */
 function sessionTouch(){ if (user) { try { localStorage.setItem("massda-session", JSON.stringify({u: user.role, t: Date.now()})); } catch (e) {} } }
 function sessionRestore(){
