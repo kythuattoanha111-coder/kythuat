@@ -3450,6 +3450,18 @@ function lbSetYm(v){ if (!v) return; lb.ym = v; lb.sel = 0; render(); }
 function lbPick(d){ lb.sel = lb.sel === d ? 0 : d; render(); const el = document.getElementById("lbPhieu"); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); }
 function lbSelAll(v){ lb.sel = parseInt(v, 10) || 0; render(); }
 function lbSet(i, k, v, redraw){ DB.LICH_BD[i][k] = v; if (redraw) render(); }
+function lbIsoDate(v){
+  const t = String(v || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+function lbSetDate(i, v){
+  if (!ROLES[user.role].admin) { showWarn("Chỉ quản trị được sửa ngày công việc."); return; }
+  if (!v) { showWarn("Ngày không được để trống."); render(); return; }
+  DB.LICH_BD[i][1] = v;
+  render(); toast("Đã cập nhật ngày công việc");
+}
 function bgDefaults(){
   const s = SHEETS.find(x => x.n === "BAN_GIAO_CA"), row = s.c.map(() => "");
   row[0] = nextGC();
@@ -3758,7 +3770,7 @@ function renderLBD(){
         <div class="ph-date">Ngày ${dmy}</div></div>
       <div class="scroll"><table class="btt lbp"><thead><tr><th>TT</th><th>Ngày</th><th>Thời gian</th><th>Nội dung công việc</th><th>Tầng</th><th>Tòa nhà</th><th>Ca làm việc</th><th>Người thực hiện</th><th>Tình trạng</th><th>Nhân viên ký xác nhận</th><th>Ghi chú</th><th></th></tr></thead>
       <tbody>${list.map((x, k) => { const r = x.r, i = x.i; return `<tr>
-        <td>${k + 1}</td><td>${lbDmy(r[1])}</td><td>${LB_TIME[r[4]] || ""}</td><td class="l">${esc(r[3])}</td>
+        <td>${k + 1}</td><td>${ROLES[user.role].admin ? `<input class="in" type="date" value="${lbIsoDate(r[1])}" onchange="lbSetDate(${i}, this.value)">` : lbDmy(r[1])}</td><td>${LB_TIME[r[4]] || ""}</td><td class="l">${esc(r[3])}</td>
         <td><input class="in" list="lbTang" value="${esc(r[5])}" onchange="lbSet(${i}, 5, this.value, false)"></td>
         <td><input class="in" list="lbToa" value="${esc(r[6])}" onchange="lbSet(${i}, 6, this.value, false)"></td>
         <td><select class="in" onchange="lbSet(${i}, 4, this.value, true)">${["Sáng", "Chiều", "Đêm"].map(c => `<option ${c === r[4] ? "selected" : ""}>${c}</option>`).join("")}</select></td>
