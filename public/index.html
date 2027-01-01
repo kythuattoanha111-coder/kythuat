@@ -1085,7 +1085,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.1";
+const APP_VERSION = "v2.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2213,10 +2213,14 @@ function impMHtml(){
 
 /* ===== Nhập Excel chung (Giai đoạn 1): chọn bảng, chọn nhiều sheet, ghép cột, xem trước, bỏ qua dòng trùng ===== */
 const IG_TARGETS = {
-  LICH_BD: {label: "Lịch bảo trì bảo dưỡng (công việc)", prefix: "LB-", excl: ["Mã hạng mục"]},
-  HM_BD: {label: "Hạng mục bảo trì", prefix: "HM-", excl: []},
-  THIET_BI: {label: "Thiết bị", prefix: "TB-", excl: []},
-  NHAN_SU: {label: "Hồ sơ nhân sự", prefix: "NV-", excl: []}
+  LICH_BD: {label: "Lịch bảo trì bảo dưỡng (công việc)", prefix: "LB-", excl: ["Mã hạng mục"], req: "Nội dung công việc"},
+  HM_BD: {label: "Hạng mục bảo trì", prefix: "HM-", excl: [], req: ""},
+  THIET_BI: {label: "Thiết bị", prefix: "TB-", excl: [], req: ""},
+  NHAN_SU: {label: "Hồ sơ nhân sự", prefix: "NV-", excl: [], req: ""},
+  TRUC_CA: {label: "Lịch trực ca", prefix: "", excl: [], noId: true, req: "Họ và tên"},
+  CHAM_CONG: {label: "Chấm công", prefix: "", excl: [], noId: true, req: "Họ và tên"},
+  DH_KHOANG: {label: "Điều hoà theo khoang (điện năng theo tháng)", prefix: "", excl: [], noId: true, upsert: "year", req: "Khoang"},
+  DN_CS: {label: "Chỉ số kỳ điện nước", prefix: "", excl: [], noId: true, upsert: "meter", req: "Mã đồng hồ"}
 };
 const IG = {target: "LICH_BD", wb: null, sheets: [], map: {}, plan: null};
 const igN = t => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -2234,7 +2238,8 @@ function igDate(v){
 function igFields(target){
   const sh = SHEETS.find(x => x.n === target); if (!sh) return [];
   const ex = (IG_TARGETS[target] || {}).excl || [];
-  return sh.c.map((c, j) => ({j, label: c})).filter(f => f.j > 0 && ex.indexOf(f.label) < 0);
+  const noId = !!(IG_TARGETS[target] || {}).noId;
+  return sh.c.map((c, j) => ({j, label: c})).filter(f => (noId || f.j > 0) && ex.indexOf(f.label) < 0);
 }
 function igDetect(rows, target){
   const fl = igFields(target).map(f => igN(f.label));
@@ -2316,7 +2321,7 @@ function igRefreshMap(){
 }
 function igRequiredIndex(target){
   const f = igFields(target);
-  const want = target === "LICH_BD" ? "Nội dung công việc" : (f[0] ? f[0].label : "");
+  const want = (IG_TARGETS[target] || {}).req || (f[0] ? f[0].label : "");
   const hit = f.find(x => x.label === want) || f[0];
   return hit ? hit.j : -1;
 }
@@ -2326,6 +2331,7 @@ function igPreview(){
   if (!sel.length) { showWarn("Chọn ít nhất một sheet."); return null; }
   const target = IG.target, sh0 = SHEETS.find(x => x.n === target), C = sh0.c.length;
   const fields = igFields(target), req = igRequiredIndex(target);
+  const upsert = !!(IG_TARGETS[target] || {}).upsert;
   const existing = new Set((DB[target] || []).map(r => fields.map(f => igN(r[f.j])).join("|")));
   const recs = [], errs = [], per = []; let dup = 0, createHM = 0; const hmNames = new Set();
   const hmByName = new Map((DB.HM_BD || []).map(h => [igN(h[2]), h]));
@@ -2385,8 +2391,15 @@ function igPreview(){
       });
       if (!rec[req]) { errs.push(`${sh.name} dòng ${i + 1}: thiếu trường bắt buộc`); continue; }
       if (fields.some(f => f.label === "Ngày") && !rec[fields.find(f => f.label === "Ngày").j]) { errs.push(`${sh.name} dòng ${i + 1}: ngày không đọc được`); continue; }
+      if (target === "DN_CS") {
+        if (!rec[0]) rec[0] = dn.ky;
+        const mid = String(rec[1] || "").trim();
+        const m = (DB.DN_DH || []).find(x => String(x[0]) === mid || String(x[2]) === mid);
+        if (!m) { errs.push(`${sh.name} dòng ${i + 1}: không có đồng hồ "${mid}"`); continue; }
+        rec[1] = m[0];
+      }
       const key = fields.map(f => igN(rec[f.j])).join("|");
-      if (existing.has(key)) { dup++; sDup++; continue; }
+      if (!upsert && existing.has(key)) { dup++; sDup++; continue; }
       existing.add(key);
       if (target === "LICH_BD") {
         const hn = igN(rec[req]);
@@ -2412,7 +2425,21 @@ function igDo(){
   const target = IG.target, C = SHEETS.find(x => x.n === target).c.length, req = igRequiredIndex(target);
   DB[target] = DB[target] || []; DB.HM_BD = DB.HM_BD || [];
   let added = 0;
+  const upsertMode = (IG_TARGETS[target] || {}).upsert;
   plan.recs.forEach(({rec}) => {
+    if (upsertMode === "year") {
+      const y = String(rec[0] || "").trim() || String(vnNow().getFullYear());
+      let r0 = DB.DH_KHOANG.find(x => String(x[0]) === y && igN(x[1]) === igN(rec[1]));
+      if (!r0) { r0 = [y, rec[1], ...Array(12).fill("")]; DB.DH_KHOANG.push(r0); }
+      for (let k = 2; k < 14; k++) if (rec[k] !== "" && rec[k] != null) r0[k] = rec[k];
+      added++; return;
+    }
+    if (upsertMode === "meter") {
+      const i0 = DB.DN_CS.findIndex(x => x[0] === rec[0] && x[1] === rec[1]);
+      const row = rec.slice(0, 11); if (!row[9]) row[9] = 1; if (!row[10]) row[10] = user.name;
+      if (i0 >= 0) DB.DN_CS[i0] = row; else DB.DN_CS.push(row);
+      added++; return;
+    }
     if (target === "LICH_BD") {
       const nm = igN(rec[req]);
       let h = DB.HM_BD.find(x => igN(x[2]) === nm);
