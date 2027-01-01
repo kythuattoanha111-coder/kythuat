@@ -1085,7 +1085,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.3";
+const APP_VERSION = "v3.4";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2582,15 +2582,32 @@ function igGridRecs(sh, target){
   }
   return {recs, errs};
 }
-function igGridGroup(recs){
+function igPeriodStart(iso, target){
+  const y = +iso.slice(0, 4), m = +iso.slice(5, 7), d = +iso.slice(8, 10);
+  if (target === "CHAM_CONG") {
+    // Chấm công: kỳ từ ngày 25 tháng này đến ngày 24 tháng kế tiếp
+    if (d >= 25) return `${y}-${igPad(m)}-25`;
+    const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+    return `${py}-${igPad(pm)}-25`;
+  }
+  // Lịch trực: chốt theo tháng dương lịch (đầu tháng đến cuối tháng)
+  return `${y}-${igPad(m)}-01`;
+}
+function igDayDiff(a, b){
+  const A = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+  const B = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+  return Math.round((B - A) / 86400000);
+}
+function igGridGroup(recs, target){
   const map = new Map();
   recs.forEach(({rec}) => {
-    const date = String(rec[0]); const from = date.slice(0, 7) + "-01";
+    const date = String(rec[0]);
+    const from = igPeriodStart(date, target);
     const key = from + "|" + rec[1];
     let g = map.get(key);
     if (!g) { g = {from, name: rec[1], codes: Array(31).fill(""), ot: Array(31).fill("")}; map.set(key, g); }
-    const d = +date.slice(8, 10);
-    if (d >= 1 && d <= 31) { g.codes[d - 1] = rec[2]; g.ot[d - 1] = rec[3]; }
+    const idx = igDayDiff(from, date);
+    if (idx >= 0 && idx < 31) { g.codes[idx] = rec[2]; g.ot[idx] = rec[3]; }
   });
   return [...map.values()];
 }
@@ -2601,7 +2618,7 @@ function igGridPreview(target){
   const recs = [], per = []; let dup = 0;
   sel.forEach(sh => {
     const p = igGridRecs(sh, target);
-    const groups = igGridGroup(p.recs);
+    const groups = igGridGroup(p.recs, target);
     let ok = 0, sDup = 0;
     groups.forEach(g => {
       const key = g.from + "|" + igN(g.name);
