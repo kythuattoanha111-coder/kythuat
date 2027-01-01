@@ -1085,7 +1085,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v3.2";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2268,6 +2268,8 @@ function igLoadRows(wb, X){
     const rows = X.utils.sheet_to_json(wb.Sheets[name], {header: 1, defval: ""});
     const mx = igMatrixOf(rows);
     if (mx) return {name, rows, hi: mx.dayRow, score: 99, heads: [], matrix: mx};
+    const grid = igGridDates(rows);
+    if (grid) return {name, rows, hi: grid.hi, score: 0, heads: [], grid};
     const d = igDetect(rows, IG.target);
     const heads = d.hi >= 0 ? rows[d.hi].map(c => String(c == null ? "" : c).replace(/\s+/g, " ").trim()).map((t, c) => ({c, name: t, n: igN(t)})).filter(h => h.name) : [];
     return {name, rows, hi: d.hi, score: d.score, heads};
@@ -2296,6 +2298,10 @@ function igRefresh(){
       return `<div class="ig-row" style="flex-wrap:wrap"><input type="checkbox" data-i="${i}" ${IG.target === "LICH_BD" ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">bảng kế hoạch tháng (dấu trong ô = ngày làm)</small>
         <label style="display:flex;gap:4px;align-items:center">Năm <input class="in" type="number" data-y="${i}" value="${sh.matrix.year}" style="width:92px"></label>
         <label style="display:flex;gap:4px;align-items:center">Tháng <input class="in" type="number" min="1" max="12" data-m="${i}" value="${sh.matrix.month}" style="width:70px"></label></div>`;
+    }
+    if (sh.grid) {
+      const isG = !!IG_GRID_TARGETS[IG.target];
+      return `<label class="ig-row"><input type="checkbox" data-i="${i}" ${isG ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">${isG ? `bảng lưới theo ngày (${Object.keys(sh.grid.cols).length} ngày)` : "bảng lưới (chọn bảng Lịch trực ca hoặc Chấm công)"}</small></label>`;
     }
     const ok = sh.score >= 2;
     return `<label class="ig-row"><input type="checkbox" data-i="${i}" ${ok ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">${ok ? `tìm thấy ${sh.score} cột khớp, ${Math.max(0, sh.rows.length - sh.hi - 1)} dòng` : "không khớp bảng này (bỏ qua)"}</small></label>`;
@@ -2330,6 +2336,7 @@ function igPreview(){
   const sel = igSelected();
   if (!sel.length) { showWarn("Chọn ít nhất một sheet."); return null; }
   const target = IG.target, sh0 = SHEETS.find(x => x.n === target), C = sh0.c.length;
+  if (IG_GRID_TARGETS[target]) return igGridPreview(target);
   const fields = igFields(target), req = igRequiredIndex(target);
   const upsert = !!(IG_TARGETS[target] || {}).upsert;
   const existing = new Set((DB[target] || []).map(r => fields.map(f => igN(r[f.j])).join("|")));
@@ -2426,6 +2433,12 @@ function igDo(){
   DB[target] = DB[target] || []; DB.HM_BD = DB.HM_BD || [];
   let added = 0;
   const upsertMode = (IG_TARGETS[target] || {}).upsert;
+  if (IG_GRID_TARGETS[target]) {
+    plan.recs.forEach(({rec}) => { DB[target].push(rec.slice(0, 4)); added++; });
+    IG.plan = null; igLogAdd(target, added, plan.dup, 0, plan.per);
+    render(); toast(`Đã nhập ${added} dòng vào ${IG_TARGETS[target].label}`);
+    return;
+  }
   plan.recs.forEach(({rec}) => {
     if (upsertMode === "year") {
       const y = String(rec[0] || "").trim() || String(vnNow().getFullYear());
@@ -2529,6 +2542,66 @@ function khpmCompareHtml(){
     <h4 style="margin:12px 0 4px">Cảnh báo</h4>${warnHtml}
     <h4 style="margin:12px 0 4px">Đạt</h4>${ok.length ? ok.map(o => `<div class="khpm-ok-row">${esc(o.name)} <small class="muted">· ${esc(o.note)}</small></div>`).join("") : '<p class="muted" style="margin:6px 0 0">Chưa có hạng mục đạt.</p>'}
     ${extraHtml}</div>`;
+}
+
+/* ===== Nhập lưới: Lịch trực ca và Chấm công (ngày nằm ngang, mỗi nhân viên 2 dòng: ca và giờ OT) ===== */
+const IG_GRID_TARGETS = {TRUC_CA: true, CHAM_CONG: true};
+const IG_TRUC_MAP = {X: "Ngày", NS: "Đêm"};
+function igGridDates(rows){
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const cols = {};
+    rows[i].forEach((v, c) => {
+      const isDate = (typeof v === "number" && v > 40000 && v < 60000) || (typeof v === "string" && /\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4}/.test(v));
+      if (isDate) { const d = igDate(v); if (d) cols[c] = d; }
+    });
+    if (Object.keys(cols).length >= 7) return {hi: i, cols};
+  }
+  return null;
+}
+function igGridRecs(sh, target){
+  const G = sh.grid, rows = sh.rows, recs = [], errs = [];
+  let nameCol = -1;
+  for (let i = 0; i <= G.hi; i++) rows[i].forEach((c, j) => { const t = igN(c); if (nameCol < 0 && (t.indexOf("hoten") >= 0 || t.indexOf("fullname") >= 0)) nameCol = j; });
+  if (nameCol < 0) nameCol = 0;
+  for (let i = G.hi + 1; i < rows.length; i++) {
+    const r = rows[i], nm = impMNorm(r[nameCol]);
+    if (!nm || /^\d+$/.test(nm)) continue;
+    if (/tổng|lưu ý|total/i.test(nm)) break;
+    const nx = rows[i + 1];
+    const ot = nx && !impMNorm(nx[nameCol]) ? nx : null;
+    Object.keys(G.cols).forEach(c => {
+      const d = G.cols[c];
+      let code = impMNorm(r[c]).toUpperCase();
+      const otv = ot ? impMNorm(ot[c]) : "";
+      if (!code && !otv) return;
+      if (target === "TRUC_CA") code = IG_TRUC_MAP[code] || code;
+      recs.push([d, nm, code, otv]);
+    });
+  }
+  return {recs, errs};
+}
+function igGridPreview(target){
+  const sel = igSelected().filter(sh => sh.grid);
+  if (!sel.length) { showWarn("Không tìm thấy bảng lưới (dòng ngày) trong sheet đã chọn."); return null; }
+  const existing = new Set((DB[target] || []).map(r => igN(r[0]) + "|" + igN(r[1])));
+  const recs = [], per = [], seen = new Set(); let dup = 0;
+  sel.forEach(sh => {
+    const p = igGridRecs(sh, target);
+    let ok = 0, sDup = 0;
+    p.recs.forEach(rc => {
+      const key = igN(rc[0]) + "|" + igN(rc[1]);
+      if (existing.has(key) || seen.has(key)) { dup++; sDup++; return; }
+      seen.add(key); ok++;
+      recs.push({rec: rc, sheet: sh.name});
+    });
+    per.push(`${sh.name}: ${ok} dòng mới, ${sDup} trùng`);
+  });
+  IG.plan = {recs, dup, errs: [], createHM: 0, per};
+  const sample = recs.slice(0, 6).map(x => `<tr>${x.rec.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
+  document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} dòng mới · ${dup} trùng (bỏ qua)
+    <ul style="margin:6px 0 0;padding-left:18px">${per.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    ${recs.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="btt"><thead><tr><th>Ngày</th><th>Họ và tên</th><th>${target === "TRUC_CA" ? "Mã ca" : "Mã chấm công"}</th><th>${target === "TRUC_CA" ? "Ca OT" : "Giờ OT"}</th></tr></thead><tbody>${sample}</tbody></table></div>` : ""}</div>`;
+  return IG.plan;
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
