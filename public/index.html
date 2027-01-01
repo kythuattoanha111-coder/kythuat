@@ -665,6 +665,8 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 .khpm-huy{background:#F1F3F5;color:#98A2B3;text-decoration:line-through}
 .khpm-row-huy td{opacity:.75}
 .khpm-trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(197,204,211,.6);flex-wrap:wrap}
+.impm-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
+.impm-sum{background:#F2FBFB;border:1px solid #B9E3E6;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -2086,6 +2088,125 @@ function khpmHtml(){
     ${can ? `<div class="ckmeta"><label>Người duyệt<input class="in" id="kd_nguoi" value="${esc(duyet[1])}"></label><label>Ngày duyệt<input class="in" type="date" id="kd_ngay" value="${esc(duyet[2])}"></label></div><div style="margin-top:10px"><button class="btn primary" onclick="khpmSaveDuyet()">Ghi nhận</button></div>` : `<p class="muted">${duyet[1] ? `Người duyệt: ${esc(duyet[1])} · ${esc(duyet[2])}` : "Chưa ghi nhận người duyệt."}</p>`}
   </div>`;
 }
+
+/* ===== Nhập nhiều sheet: Phiếu giao việc → Lịch bảo trì ===== */
+const impM = {sheets: [], year: "", busy: false};
+function impMNorm(t){ return String(t == null ? "" : t).replace(/\s+/g, " ").trim(); }
+function impMCa(t){
+  const x = impMNorm(t).toLowerCase();
+  if (x.indexOf("sáng") >= 0) return "Sáng";
+  if (x.indexOf("chiều") >= 0) return "Chiều";
+  if (x.indexOf("đêm") >= 0 || x.indexOf("dem") >= 0) return "Đêm";
+  return "";
+}
+function impMType(rows){
+  const head = rows.slice(0, 8).map(r => r.map(impMNorm).join("|")).join("|");
+  if (/Nội dung công việc/i.test(head) && /Ca làm việc/i.test(head)) return "phieu";
+  return "khac";
+}
+function impMParse(sheet, X){
+  const rows = sheet.rows;
+  let hi = -1;
+  for (let i = 0; i < Math.min(rows.length, 10); i++) if (rows[i].some(c => /Nội dung công việc/i.test(impMNorm(c)))) { hi = i; break; }
+  if (hi < 0) return {recs: [], errs: ["Không tìm thấy dòng tiêu đề"]};
+  const H = rows[hi].map(c => impMNorm(c));
+  const col = name => H.findIndex(h => h.toLowerCase().indexOf(name.toLowerCase()) === 0);
+  const cND = col("Nội dung công việc"), cCa = col("Ca làm việc"), cTang = col("Tầng"), cToa = col("Tòa nhà"), cNg = col("Người thực hiện"), cGio = col("Thời gian"), cGhi = col("Ghi chú");
+  let date = "";
+  for (let i = 0; i <= hi && !date; i++) {
+    const t = rows[i].map(impMNorm).join(" ");
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+    if (m) date = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  if (!date) {
+    const m = /(\d{1,2})\.(\d{1,2})/.exec(sheet.name);
+    const y = impM.year || String(vnNow().getFullYear());
+    if (m) date = `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  const recs = [], errs = [];
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const first = impMNorm(r[0]).toLowerCase();
+    if (first.indexOf("lưu ý") === 0) break;
+    const nd = impMNorm(r[cND]);
+    if (!nd || /^\d+$/.test(nd)) continue;
+    if (!date) { errs.push(`Dòng ${i + 1}: không xác định được ngày`); continue; }
+    const ca = impMCa(r[cCa]) || impMCa(rows[hi + 1] && rows[hi + 1][cCa]);
+    recs.push({date, nd, ca, tang: impMNorm(r[cTang]), toa: impMNorm(r[cToa]), nguoi: impMNorm(r[cNg]), gio: impMNorm(r[cGio]), ghi: impMNorm(r[cGhi])});
+  }
+  return {recs, errs};
+}
+function impMRowsOf(X, ws){ return X.utils.sheet_to_json(ws, {header: 1, defval: ""}); }
+async function impMLoad(input){
+  const f = input.files && input.files[0]; input.value = "";
+  if (!f) return;
+  let X; try { X = await loadXLSX(); } catch (e) { showWarn("Không tải được thư viện Excel."); return; }
+  const wb = X.read(await f.arrayBuffer(), {type: "array"});
+  impM.X = X;
+  impM.sheets = wb.SheetNames.map(name => {
+    const rows = impMRowsOf(X, wb.Sheets[name]);
+    return {name, rows, type: impMType(rows)};
+  });
+  impM.year = (impM.sheets.map(sh => { const m = /(\d{4})/.exec(sh.rows.slice(0, 4).map(r => r.join(" ")).join(" ")); return m ? m[1] : ""; }).find(Boolean)) || "";
+  impMShow();
+}
+function impMShow(){
+  const box = document.getElementById("impMulti"); if (!box) return;
+  const list = impM.sheets.map((sh, i) => {
+    const label = sh.type === "phieu" ? `Phiếu giao việc · ${sh.rows.length} dòng` : "Không hỗ trợ (bỏ qua)";
+    return `<label class="impm-row"><input type="checkbox" data-i="${i}" ${sh.type === "phieu" ? "checked" : ""} ${sh.type === "phieu" ? "" : "disabled"}> <b>${esc(sh.name)}</b> <small class="muted">${esc(label)}</small></label>`;
+  }).join("");
+  document.getElementById("impMList").innerHTML = list || '<p class="muted">Chưa chọn file.</p>';
+  document.getElementById("impMSum").innerHTML = "";
+}
+function impMSelected(){
+  return [...document.querySelectorAll("#impMList input[type=checkbox]")].filter(c => c.checked).map(c => impM.sheets[+c.dataset.i]).filter(Boolean);
+}
+function impMPreview(){
+  const sel = impMSelected().filter(sh => sh.type === "phieu");
+  if (!sel.length) { showWarn("Chọn ít nhất một sheet Phiếu giao việc."); return null; }
+  let ok = 0, dup = 0; const errs = []; const perSheet = [];
+  const seen = new Set(DB.LICH_BD.map(r => [r[1], r[3], r[4], r[5], r[6]].join("|")));
+  const all = [];
+  sel.forEach(sh => {
+    const p = impMParse(sh, impM.X);
+    let sOk = 0, sDup = 0;
+    p.recs.forEach(rc => {
+      const key = [rc.date, rc.nd, rc.ca, rc.tang, rc.toa].join("|");
+      if (seen.has(key)) { sDup++; return; }
+      seen.add(key); sOk++; all.push(rc);
+    });
+    ok += sOk; dup += sDup; p.errs.forEach(e => errs.push(`${sh.name}: ${e}`));
+    perSheet.push(`${sh.name}: ${sOk} mới, ${sDup} trùng`);
+  });
+  document.getElementById("impMSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${ok} công việc mới · ${dup} trùng (bỏ qua)${errs.length ? ` · ${errs.length} dòng lỗi` : ""}
+    <ul style="margin:6px 0 0;padding-left:18px">${perSheet.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${errs.length ? `<p class="muted">${esc(errs.slice(0, 5).join(" · "))}</p>` : ""}</div>`;
+  return all;
+}
+function impMDo(){
+  const all = impMPreview(); if (!all) return;
+  if (!all.length) { showWarn("Không có công việc mới để nhập."); return; }
+  if (!ROLES[user.role].edit && !dnBillCan()) { showWarn("Tài khoản này không có quyền nhập lịch."); return; }
+  if (!confirm(`Nhập ${all.length} công việc vào Lịch bảo trì?`)) return;
+  DB.HM_BD = DB.HM_BD || []; DB.LICH_BD = DB.LICH_BD || [];
+  let added = 0;
+  all.forEach(rc => {
+    let h = DB.HM_BD.find(x => String(x[2] || "").trim().toLowerCase() === rc.nd.toLowerCase());
+    if (!h) { h = [lbNextId("HM-", DB.HM_BD), "Nhập từ phiếu giao việc", rc.nd, "", "", "Tạo từ phiếu giao việc"]; DB.HM_BD.push(h); }
+    const note = [rc.gio && ("Giờ: " + rc.gio), rc.ghi].filter(Boolean).join(" · ");
+    DB.LICH_BD.push([lbNextId("LB-", DB.LICH_BD), rc.date, h[0], rc.nd, rc.ca, rc.tang, rc.toa, rc.nguoi, "Chưa hoàn thành", "", note]);
+    added++;
+  });
+  render(); toast(`Đã nhập ${added} công việc vào Lịch bảo trì`);
+}
+function impMHtml(){
+  return `<div class="dcard" id="impMulti" style="margin-bottom:14px"><h3>Nhập nhiều sheet · Phiếu giao việc vào Lịch bảo trì</h3>
+    <p class="note" style="margin:0 0 10px">Chọn file có nhiều sheet. Mỗi sheet Phiếu giao việc (dòng tiêu đề có "Nội dung công việc") được nhập thành các công việc trong Lịch. Ngày lấy từ dòng "Ngày dd/mm/yyyy" của sheet; công việc trùng ngày, nội dung, ca, tầng, tòa nhà sẽ được bỏ qua.</p>
+    <label class="btn primary" style="cursor:pointer">Chọn file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="impMLoad(this)"></label>
+    <div id="impMList" style="margin-top:12px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost" onclick="impMPreview()">Xem trước</button><button class="btn primary" onclick="impMDo()">Nhập các sheet đã chọn</button></div>
+    <div id="impMSum"></div></div>`;
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -3004,6 +3125,7 @@ function render(){
     document.getElementById("title").innerHTML = tIcon("IMPORT") + "Nhập dữ liệu Excel";
     document.getElementById("sub").textContent = "Nhập nhanh dữ liệu từ file Excel có sẵn, không cần nhập tay";
     renderNav(); renderImp();
+    if (!document.getElementById("impMulti")) document.getElementById("impbox").insertAdjacentHTML("afterbegin", impMHtml()); else impMShow();
     return;
   }
   if (cur === "LICH_BD") {
@@ -4054,14 +4176,17 @@ async function lbExportOcc(i){
   await saveFileAs(new Blob([arr], {type: mime}), `phieu-${r[0]}-${r[1]}.xlsx`, "Excel (xlsx)", mime, ".xlsx");
 }
 let imp = {target: "THIET_BI", wb: null, X: null, sheet: "", parsed: null};
-const impLabel = n => (typeof LABEL !== "undefined" && LABEL[n]) || n.replace(/_/g, " ");
+const impLabel = n => IMP_NICE[n] || (typeof LABEL !== "undefined" && LABEL[n]) || n.replace(/_/g, " ");
 const impNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 function impTargetCols(){ return SHEETS.find(s => s.n === imp.target).c; }
+const IMP_ALIAS = {NS_TRUC: "TRUC_CA", NS_CHAM: "CHAM_CONG"};
+const IMP_NICE = {TRUC_CA: "Lịch trực ca", CHAM_CONG: "Chấm công"};
 function impTargets(){
   const seen = new Set(), out = [];
   GROUPS.forEach(([g, names]) => names.forEach(n => {
-    if (seen.has(n)) return; seen.add(n);
-    const s = SHEETS.find(x => x.n === n);
+    const key = IMP_ALIAS[n] || n;
+    if (seen.has(key)) return; seen.add(key);
+    const s = SHEETS.find(x => x.n === key);
     if (s) out.push(s);
   }));
   return out;
@@ -5409,6 +5534,25 @@ function otAutoHours(){
 }
 document.addEventListener("input", otAutoHours, true);
 document.addEventListener("change", otAutoHours, true);
+
+/* Ẩn chữ "undefined" trên toàn trang, kể cả hộp thoại và khung form (ở ngoài vùng app) */
+function scrubDoc(){
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    if (n.nodeValue && n.nodeValue.indexOf("undefined") >= 0) n.nodeValue = n.nodeValue.replace(/undefined/g, "");
+  }
+  document.querySelectorAll("input,textarea").forEach(el => { if (el.value === "undefined") el.value = ""; });
+  document.querySelectorAll("[title],[placeholder],[aria-label]").forEach(el => {
+    ["title", "placeholder", "aria-label"].forEach(a => { if (el.getAttribute(a) === "undefined") el.setAttribute(a, ""); });
+  });
+}
+let __undefBusy = false;
+new MutationObserver(() => {
+  if (__undefBusy) return;
+  __undefBusy = true;
+  setTimeout(() => { try { scrubDoc(); } finally { __undefBusy = false; } }, 0);
+}).observe(document.body, {childList: true, subtree: true, characterData: true});
 </script>
 </body>
 </html>
