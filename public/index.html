@@ -1085,7 +1085,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.2";
+const APP_VERSION = "v3.3";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2435,8 +2435,10 @@ function igDo(){
   const upsertMode = (IG_TARGETS[target] || {}).upsert;
   if (IG_GRID_TARGETS[target]) {
     plan.recs.forEach(({rec}) => { DB[target].push(rec.slice(0, 4)); added++; });
+    const page = target === "TRUC_CA" ? "NS_TRUC" : "NS_CHAM";
+    if (plan.recs.length) { nsFrom[page] = plan.recs[0].rec[0]; cur = page; }
     IG.plan = null; igLogAdd(target, added, plan.dup, 0, plan.per);
-    render(); toast(`Đã nhập ${added} dòng vào ${IG_TARGETS[target].label}`);
+    render(); toast(`Đã nhập ${added} nhân viên theo kỳ. Đang mở kỳ ${plan.recs.length ? plan.recs[0].rec[0] : ""}`);
     return;
   }
   plan.recs.forEach(({rec}) => {
@@ -2489,7 +2491,7 @@ function igHtml(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn primary" style="cursor:pointer">Chọn file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="igLoad(this)"></label>
       <button class="btn ghost" onclick="igTemplate()">Tải file mẫu</button></div>
     <div id="igSheets"></div><div id="igMap"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreview()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreview()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button>${dnBillCan() ? '<button class="btn danger" onclick="igCleanOld()">Dọn dữ liệu nhập cũ (Lịch trực, Chấm công)</button>' : ""}</div>
     <div id="igSum"></div></div>
     <div class="dcard" style="margin-bottom:14px"><h3>Nhật ký nhập dữ liệu</h3>${igLogHtml()}</div>`;
 }
@@ -2546,7 +2548,7 @@ function khpmCompareHtml(){
 
 /* ===== Nhập lưới: Lịch trực ca và Chấm công (ngày nằm ngang, mỗi nhân viên 2 dòng: ca và giờ OT) ===== */
 const IG_GRID_TARGETS = {TRUC_CA: true, CHAM_CONG: true};
-const IG_TRUC_MAP = {X: "Ngày", NS: "Đêm"};
+const IG_TRUC_MAP = {X: "HC", NS: "D"};
 function igGridDates(rows){
   for (let i = 0; i < Math.min(rows.length, 12); i++) {
     const cols = {};
@@ -2580,28 +2582,59 @@ function igGridRecs(sh, target){
   }
   return {recs, errs};
 }
+function igGridGroup(recs){
+  const map = new Map();
+  recs.forEach(({rec}) => {
+    const date = String(rec[0]); const from = date.slice(0, 7) + "-01";
+    const key = from + "|" + rec[1];
+    let g = map.get(key);
+    if (!g) { g = {from, name: rec[1], codes: Array(31).fill(""), ot: Array(31).fill("")}; map.set(key, g); }
+    const d = +date.slice(8, 10);
+    if (d >= 1 && d <= 31) { g.codes[d - 1] = rec[2]; g.ot[d - 1] = rec[3]; }
+  });
+  return [...map.values()];
+}
 function igGridPreview(target){
   const sel = igSelected().filter(sh => sh.grid);
   if (!sel.length) { showWarn("Không tìm thấy bảng lưới (dòng ngày) trong sheet đã chọn."); return null; }
-  const existing = new Set((DB[target] || []).map(r => igN(r[0]) + "|" + igN(r[1])));
-  const recs = [], per = [], seen = new Set(); let dup = 0;
+  const existing = new Set((DB[target] || []).map(r => String(r[0]) + "|" + igN(r[1])));
+  const recs = [], per = []; let dup = 0;
   sel.forEach(sh => {
     const p = igGridRecs(sh, target);
+    const groups = igGridGroup(p.recs);
     let ok = 0, sDup = 0;
-    p.recs.forEach(rc => {
-      const key = igN(rc[0]) + "|" + igN(rc[1]);
-      if (existing.has(key) || seen.has(key)) { dup++; sDup++; return; }
-      seen.add(key); ok++;
-      recs.push({rec: rc, sheet: sh.name});
+    groups.forEach(g => {
+      const key = g.from + "|" + igN(g.name);
+      if (existing.has(key)) { dup++; sDup++; return; }
+      existing.add(key); ok++;
+      recs.push({rec: [g.from, g.name, g.codes.join("|"), g.ot.join("|")], sheet: sh.name});
     });
-    per.push(`${sh.name}: ${ok} dòng mới, ${sDup} trùng`);
+    per.push(`${sh.name}: ${ok} nhân viên-kỳ mới, ${sDup} trùng`);
   });
   IG.plan = {recs, dup, errs: [], createHM: 0, per};
-  const sample = recs.slice(0, 6).map(x => `<tr>${x.rec.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("");
-  document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} dòng mới · ${dup} trùng (bỏ qua)
+  const sample = recs.slice(0, 6).map(x => `<tr><td>${esc(x.rec[0])}</td><td>${esc(x.rec[1])}</td><td style="text-align:left;font-size:12px">${esc(x.rec[2].split("|").filter(Boolean).slice(0, 10).join(" "))}…</td></tr>`).join("");
+  document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} nhân viên theo kỳ mới · ${dup} trùng (bỏ qua)
     <ul style="margin:6px 0 0;padding-left:18px">${per.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
-    ${recs.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="btt"><thead><tr><th>Ngày</th><th>Họ và tên</th><th>${target === "TRUC_CA" ? "Mã ca" : "Mã chấm công"}</th><th>${target === "TRUC_CA" ? "Ca OT" : "Giờ OT"}</th></tr></thead><tbody>${sample}</tbody></table></div>` : ""}</div>`;
+    ${recs.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="btt"><thead><tr><th>Từ ngày (kỳ)</th><th>Họ và tên</th><th>Ký hiệu theo ngày</th></tr></thead><tbody>${sample}</tbody></table></div>` : ""}</div>`;
   return IG.plan;
+}
+
+/* Dọn dữ liệu nhập cũ (mỗi ngày một dòng) ở Lịch trực và Chấm công */
+function igOldRows(target){
+  return (DB[target] || []).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(String(r[0] || "")) && String(r[2] || "").indexOf("|") < 0 && String(r[3] || "").indexOf("|") < 0 && String(r[2] || "") !== "");
+}
+async function igCleanOld(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được dọn dữ liệu."); return; }
+  const tabs = ["TRUC_CA", "CHAM_CONG"];
+  const counts = tabs.map(t => igOldRows(t).length);
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) { showWarn("Không có dữ liệu nhập cũ cần dọn."); return; }
+  if (!confirm(`Tìm thấy ${total} dòng nhập theo từng ngày (Lịch trực: ${counts[0]}, Chấm công: ${counts[1]}).\nApp sẽ tải file sao lưu trước, rồi xoá các dòng này. Dữ liệu theo kỳ (đúng định dạng màn hình) được giữ nguyên. Tiếp tục?`)) return;
+  const backup = {app: "massda", kind: "cleanup-backup", createdAt: new Date().toISOString(), TRUC_CA: DB.TRUC_CA, CHAM_CONG: DB.CHAM_CONG};
+  const mime = "application/json";
+  await saveFileAs(new Blob([JSON.stringify(backup)], {type: mime}), "sao-luu-truc-cham-cong.json", "Tệp sao lưu (json)", mime, ".json");
+  tabs.forEach(t => { DB[t] = (DB[t] || []).filter(r => !igOldRows(t).includes(r)); });
+  render(); toast(`Đã dọn ${total} dòng nhập cũ`);
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
@@ -4252,7 +4285,7 @@ const NS_DESC = {S:"Ca sáng (6:00–14:00)", C:"Ca chiều (14:00–22:00)", D:
   X:"Làm ca ngày (8h)", NS:"Làm ca đêm (8h)", W:"Nghỉ tuần", PH:"Nghỉ lễ", CB:"Nghỉ thai sản, con ốm/cưới theo quy định", P:"Nghỉ không lương", F:"Nghỉ khác",
   MRL:"Nghỉ kết hôn, con kết hôn", "(W)":"Nghỉ bù có trả lương", "1/2AL":"Nghỉ 1/2 ngày phép"};
 const NS_WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-let nsFrom = {NS_TRUC: "2026-12-01", NS_CHAM: "2026-11-25"}, nsLen = {NS_TRUC: 31, NS_CHAM: 30};
+let nsFrom = {NS_TRUC: "2026-12-01", NS_CHAM: "2026-11-25"}, nsLen = {NS_TRUC: 31, NS_CHAM: 31};
 let NS_MIN = {S: 1, C: 1, D: 1};
 function nsAddDays(iso, k){ const d = new Date(iso + "T00:00"); d.setDate(d.getDate() + k); return dayIso(d); }
 function nsStaff(){ return DB.NHAN_SU.filter(r => r[1] && r[4] !== "Nghỉ việc").map(r => ({name: r[1], site: r[2], role: r[3]})); }
