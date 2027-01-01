@@ -667,6 +667,9 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 .khpm-trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(197,204,211,.6);flex-wrap:wrap}
 .impm-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
 .impm-sum{background:#F2FBFB;border:1px solid #B9E3E6;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.ig-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
+.khpm-warn{background:#FDECEC;border:1px solid #F5C2C0;color:#7A271A;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
+.khpm-ok-row{background:#E8F8EF;border:1px solid #BDE7CF;color:#135C33;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -1082,7 +1085,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v2.1";
+const APP_VERSION = "v3.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2207,6 +2210,299 @@ function impMHtml(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ghost" onclick="impMPreview()">Xem trước</button><button class="btn primary" onclick="impMDo()">Nhập các sheet đã chọn</button></div>
     <div id="impMSum"></div></div>`;
 }
+
+/* ===== Nhập Excel chung (Giai đoạn 1): chọn bảng, chọn nhiều sheet, ghép cột, xem trước, bỏ qua dòng trùng ===== */
+const IG_TARGETS = {
+  LICH_BD: {label: "Lịch bảo trì bảo dưỡng (công việc)", prefix: "LB-", excl: ["Mã hạng mục"]},
+  HM_BD: {label: "Hạng mục bảo trì", prefix: "HM-", excl: []},
+  THIET_BI: {label: "Thiết bị", prefix: "TB-", excl: []},
+  NHAN_SU: {label: "Hồ sơ nhân sự", prefix: "NV-", excl: []}
+};
+const IG = {target: "LICH_BD", wb: null, sheets: [], map: {}, plan: null};
+const igN = t => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+const igPad = n => String(n).padStart(2, "0");
+function igDate(v){
+  if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${igPad(v.getMonth() + 1)}-${igPad(v.getDate())}`;
+  if (typeof v === "number") { const d = new Date(Math.round((v - 25569) * 86400000)); return `${d.getUTCFullYear()}-${igPad(d.getUTCMonth() + 1)}-${igPad(d.getUTCDate())}`; }
+  const t = String(v == null ? "" : v).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+  if (m) return `${m[1]}-${igPad(m[2])}-${igPad(m[3])}`;
+  m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(t);
+  if (m) return `${m[3]}-${igPad(m[2])}-${igPad(m[1])}`;
+  return "";
+}
+function igFields(target){
+  const sh = SHEETS.find(x => x.n === target); if (!sh) return [];
+  const ex = (IG_TARGETS[target] || {}).excl || [];
+  return sh.c.map((c, j) => ({j, label: c})).filter(f => f.j > 0 && ex.indexOf(f.label) < 0);
+}
+function igDetect(rows, target){
+  const fl = igFields(target).map(f => igN(f.label));
+  let best = {hi: -1, score: 0};
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const heads = rows[i].map(c => igN(c));
+    const score = heads.filter(h => h && fl.some(f => f === h || (f && h.indexOf(f) >= 0) || (h && f.indexOf(h) >= 0 && h.length > 3))).length;
+    if (score > best.score) best = {hi: i, score};
+  }
+  return best;
+}
+function igMatrixOf(rows){
+  let dayRow = -1, days = {};
+  for (let i = 0; i < Math.min(rows.length, 12); i++) {
+    const cand = {};
+    rows[i].forEach((c, col) => { const v = Number(String(c == null ? "" : c).trim()); if (Number.isInteger(v) && v >= 1 && v <= 31 && String(c).trim() !== "") cand[col] = v; });
+    if (Object.keys(cand).length >= 20) { dayRow = i; days = cand; break; }
+  }
+  if (dayRow < 0) return null;
+  let month = 0;
+  for (let i = 0; i < dayRow; i++) rows[i].forEach(c => { const m = /tháng\s*(\d{1,2})/i.exec(String(c == null ? "" : c)); if (m && !month) month = +m[1]; });
+  return {dayRow, days, month: month || 0, year: 0};
+}
+function igLoadRows(wb, X){
+  return wb.SheetNames.map(name => {
+    const rows = X.utils.sheet_to_json(wb.Sheets[name], {header: 1, defval: ""});
+    const mx = igMatrixOf(rows);
+    if (mx) return {name, rows, hi: mx.dayRow, score: 99, heads: [], matrix: mx};
+    const d = igDetect(rows, IG.target);
+    const heads = d.hi >= 0 ? rows[d.hi].map(c => String(c == null ? "" : c).replace(/\s+/g, " ").trim()).map((t, c) => ({c, name: t, n: igN(t)})).filter(h => h.name) : [];
+    return {name, rows, hi: d.hi, score: d.score, heads};
+  });
+}
+async function igLoad(input){
+  const f = input.files && input.files[0]; input.value = "";
+  if (!f) return;
+  let X; try { X = await loadXLSX(); } catch (e) { showWarn("Không tải được thư viện Excel."); return; }
+  IG.X = X; IG.fileName = f.name; IG.wb = X.read(await f.arrayBuffer(), {type: "array"});
+  IG.sheets = igLoadRows(IG.wb, X);
+  IG.sheets.forEach((sh, i) => { sh.index = i; });
+  IG.map = {}; IG.plan = null;
+  igRefresh();
+}
+function igRefresh(){
+  const box = document.getElementById("igSheets");
+  if (!box) return;
+  if (!IG.sheets.length) { box.innerHTML = '<p class="muted">Chưa chọn file.</p>'; document.getElementById("igMap").innerHTML = ""; return; }
+  const fy = (/(\d{4})/.exec(IG.fileName || "") || [])[1] || String(vnNow().getFullYear());
+  const fm = (/th[áa]ng\s*(\d{1,2})/i.exec(IG.fileName || "") || [])[1] || "";
+  box.innerHTML = `<h4 style="margin:12px 0 6px">Chọn sheet cần nhập</h4>` + IG.sheets.map((sh, i) => {
+    if (sh.matrix) {
+      if (!sh.matrix.year) sh.matrix.year = +fy;
+      if (!sh.matrix.month) sh.matrix.month = +fm || sh.matrix.month || new Date().getMonth() + 1;
+      return `<div class="ig-row" style="flex-wrap:wrap"><input type="checkbox" data-i="${i}" ${IG.target === "LICH_BD" ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">bảng kế hoạch tháng (dấu trong ô = ngày làm)</small>
+        <label style="display:flex;gap:4px;align-items:center">Năm <input class="in" type="number" data-y="${i}" value="${sh.matrix.year}" style="width:92px"></label>
+        <label style="display:flex;gap:4px;align-items:center">Tháng <input class="in" type="number" min="1" max="12" data-m="${i}" value="${sh.matrix.month}" style="width:70px"></label></div>`;
+    }
+    const ok = sh.score >= 2;
+    return `<label class="ig-row"><input type="checkbox" data-i="${i}" ${ok ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">${ok ? `tìm thấy ${sh.score} cột khớp, ${Math.max(0, sh.rows.length - sh.hi - 1)} dòng` : "không khớp bảng này (bỏ qua)"}</small></label>`;
+  }).join("");
+  box.querySelectorAll("input[type=checkbox]").forEach(c => c.onchange = igRefreshMap);
+  igRefreshMap();
+}
+function igSelected(){ return [...document.querySelectorAll("#igSheets input[type=checkbox]")].filter(c => c.checked).map(c => IG.sheets[+c.dataset.i]).filter(Boolean); }
+function igRefreshMap(){
+  const sel = igSelected();
+  const fields = igFields(IG.target);
+  const uniq = new Map();
+  sel.forEach(sh => sh.heads.forEach(h => { if (!uniq.has(h.n)) uniq.set(h.n, h.name); }));
+  const opts = [...uniq.entries()];
+  const rowsHtml = fields.map(f => {
+    const fn = igN(f.label);
+    let auto = IG.map[f.j] !== undefined ? IG.map[f.j] : (opts.find(([n]) => n === fn) || opts.find(([n]) => n && fn && (n.indexOf(fn) >= 0 || fn.indexOf(n) >= 0)) || [""])[0];
+    IG.map[f.j] = auto;
+    const required = f.j === igRequiredIndex(IG.target);
+    return `<tr><td>${esc(f.label)}${required ? ' <b style="color:#B42318">*</b>' : ""}</td><td><select class="in" data-j="${f.j}" onchange="igSetMap(${f.j}, this.value)"><option value="">— bỏ qua —</option>${opts.map(([n, name]) => `<option value="${esc(n)}" ${n === auto ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></td></tr>`;
+  }).join("");
+  document.getElementById("igMap").innerHTML = sel.length ? `<h4 style="margin:12px 0 6px">Ghép cột (dấu * là bắt buộc)</h4><div style="overflow-x:auto"><table class="btt"><thead><tr><th>Trường trong app</th><th>Cột trong file</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>` : "";
+}
+function igRequiredIndex(target){
+  const f = igFields(target);
+  const want = target === "LICH_BD" ? "Nội dung công việc" : (f[0] ? f[0].label : "");
+  const hit = f.find(x => x.label === want) || f[0];
+  return hit ? hit.j : -1;
+}
+function igSetMap(j, v){ IG.map[j] = v; IG.plan = null; document.getElementById("igSum").innerHTML = ""; }
+function igPreview(){
+  const sel = igSelected();
+  if (!sel.length) { showWarn("Chọn ít nhất một sheet."); return null; }
+  const target = IG.target, sh0 = SHEETS.find(x => x.n === target), C = sh0.c.length;
+  const fields = igFields(target), req = igRequiredIndex(target);
+  const existing = new Set((DB[target] || []).map(r => fields.map(f => igN(r[f.j])).join("|")));
+  const recs = [], errs = [], per = []; let dup = 0, createHM = 0; const hmNames = new Set();
+  const hmByName = new Map((DB.HM_BD || []).map(h => [igN(h[2]), h]));
+  const mxSel = sel.filter(sh => sh.matrix);
+  const plainSel = sel.filter(sh => !sh.matrix);
+  mxSel.forEach(sh => {
+    if (target !== "LICH_BD") { errs.push(`${sh.name}: bảng tháng chỉ nhập vào Lịch bảo trì`); return; }
+    const i0 = sh.index, mx = sh.matrix;
+    const el = document.querySelector(`[data-y="${i0}"]`), em = document.querySelector(`[data-m="${i0}"]`);
+    const Y = +((el && el.value) || mx.year), M = +((em && em.value) || mx.month);
+    if (!Y || !M || M < 1 || M > 12) { errs.push(`${sh.name}: năm hoặc tháng không hợp lệ`); return; }
+    const dim = new Date(Y, M, 0).getDate();
+    let ok = 0, sDup = 0;
+    for (let i = mx.dayRow + 1; i < sh.rows.length; i++) {
+      const r = sh.rows[i];
+      const a = String(r[0] == null ? "" : r[0]).trim().toLowerCase();
+      if (a.indexOf("lưu ý") === 0) break;
+      const name = impMNorm(r[1]);
+      if (!name) continue;
+      const marks = Object.keys(mx.days).filter(c => String(r[c] == null ? "" : r[c]).trim() !== "");
+      if (!marks.length) continue;
+      const code = impMNorm(r[4]), freq = impMNorm(r[3]);
+      marks.forEach(c => {
+        const day = mx.days[c];
+        if (day > dim) return;
+        const date = `${Y}-${igPad(M)}-${igPad(day)}`;
+        if (DB.LICH_BD.some(x => x[1] === date && igN(x[3]) === igN(name))) { sDup++; dup++; return; }
+        const rec = Array(SHEETS.find(x => x.n === "LICH_BD").c.length).fill("");
+        rec[1] = date; rec[3] = name; rec[8] = "Chưa hoàn thành";
+        rec[10] = ["Kế hoạch tháng", code && ("mã " + code), freq].filter(Boolean).join(" · ");
+        if (!hmByName.has(igN(name))) { createHM++; hmNames.add(name); hmByName.set(igN(name), true); }
+        recs.push({rec, sheet: sh.name}); ok++;
+      });
+    }
+    per.push(`${sh.name} (tháng ${M}/${Y}): ${ok} công việc mới, ${sDup} trùng`);
+  });
+  plainSel.forEach(sh => {
+    const heads = new Map(sh.heads.map(h => [h.n, h.c]));
+    const colOf = {};
+    fields.forEach(f => { const want = IG.map[f.j]; if (want && heads.has(want)) colOf[f.j] = heads.get(want); });
+    if (colOf[req] === undefined) { errs.push(`${sh.name}: không ghép được cột bắt buộc`); return; }
+    let ok = 0, sDup = 0;
+    for (let i = sh.hi + 1; i < sh.rows.length; i++) {
+      const r = sh.rows[i];
+      if (String(r[0] || "").trim().toLowerCase().indexOf("lưu ý") === 0) break;
+      const vals = {};
+      fields.forEach(f => { if (colOf[f.j] !== undefined) vals[f.j] = r[colOf[f.j]]; });
+      const any = Object.values(vals).some(v => String(v == null ? "" : v).trim() !== "");
+      if (!any) continue;
+      const rec = Array(C).fill("");
+      fields.forEach(f => {
+        const v = vals[f.j]; if (v === undefined) return;
+        const lab = igN(f.label);
+        if (lab.indexOf("ngay") >= 0) rec[f.j] = igDate(v);
+        else if (lab.indexOf("ca") === 0 || lab.indexOf("cal") >= 0) rec[f.j] = impMCa(v) || String(v == null ? "" : v).trim();
+        else rec[f.j] = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+      });
+      if (!rec[req]) { errs.push(`${sh.name} dòng ${i + 1}: thiếu trường bắt buộc`); continue; }
+      if (fields.some(f => f.label === "Ngày") && !rec[fields.find(f => f.label === "Ngày").j]) { errs.push(`${sh.name} dòng ${i + 1}: ngày không đọc được`); continue; }
+      const key = fields.map(f => igN(rec[f.j])).join("|");
+      if (existing.has(key)) { dup++; sDup++; continue; }
+      existing.add(key);
+      if (target === "LICH_BD") {
+        const hn = igN(rec[req]);
+        if (!hmByName.has(hn)) { createHM++; hmNames.add(rec[req]); }
+      }
+      recs.push({rec, sheet: sh.name}); ok++;
+    }
+    per.push(`${sh.name}: ${ok} mới, ${sDup} trùng`);
+  });
+  IG.plan = {recs, dup, errs, createHM, per};
+  const sample = recs.slice(0, 5).map(x => `<tr>${fields.slice(0, 5).map(f => `<td>${esc(x.rec[f.j])}</td>`).join("")}</tr>`).join("");
+  document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} dòng mới · ${dup} trùng (bỏ qua)${errs.length ? ` · ${errs.length} dòng lỗi` : ""}${createHM ? ` · sẽ tạo ${createHM} hạng mục mới` : ""}
+    <ul style="margin:6px 0 0;padding-left:18px">${per.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    ${recs.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="btt"><thead><tr>${fields.slice(0, 5).map(f => `<th>${esc(f.label)}</th>`).join("")}</tr></thead><tbody>${sample}</tbody></table></div>` : ""}
+    ${errs.length ? `<p class="muted" style="margin-top:6px">${esc(errs.slice(0, 6).join(" · "))}</p>` : ""}</div>`;
+  return IG.plan;
+}
+function igDo(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được nhập dữ liệu."); return; }
+  const plan = igPreview(); if (!plan) return;
+  if (!plan.recs.length) { showWarn("Không có dòng mới để nhập."); return; }
+  if (!confirm(`Nhập ${plan.recs.length} dòng vào "${IG_TARGETS[IG.target].label}"?` + (plan.createHM ? `\nSẽ tạo thêm ${plan.createHM} hạng mục mới.` : ""))) return;
+  const target = IG.target, C = SHEETS.find(x => x.n === target).c.length, req = igRequiredIndex(target);
+  DB[target] = DB[target] || []; DB.HM_BD = DB.HM_BD || [];
+  let added = 0;
+  plan.recs.forEach(({rec}) => {
+    if (target === "LICH_BD") {
+      const nm = igN(rec[req]);
+      let h = DB.HM_BD.find(x => igN(x[2]) === nm);
+      if (!h) { h = [lbNextId("HM-", DB.HM_BD), "Nhập từ Excel", rec[req], "", "", "Tạo từ nhập Excel"]; DB.HM_BD.push(h); }
+      rec[2] = h[0];
+      if (!rec[8]) rec[8] = "Chưa hoàn thành";
+    }
+    rec[0] = lbNextId(IG_TARGETS[target].prefix, DB[target]);
+    DB[target].push(rec.slice(0, C));
+    added++;
+  });
+  IG.plan = null;
+  igLogAdd(target, added, plan.dup, plan.errs.length, plan.per);
+  render(); toast(`Đã nhập ${added} dòng vào ${IG_TARGETS[target].label}`);
+}
+function igTemplate(){
+  if (!dnBillCan()) return;
+  const sh = SHEETS.find(x => x.n === IG.target);
+  igTemplateDo(sh);
+}
+async function igTemplateDo(sh){
+  let X; try { X = await loadXLSX(); } catch (e) { showWarn("Không tải được thư viện Excel."); return; }
+  const head = igFields(IG.target).map(f => f.label);
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([head]), "Mẫu");
+  const arr = X.write(wb, {bookType: "xlsx", type: "array"});
+  const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  await saveFileAs(new Blob([arr], {type: mime}), `mau-${IG.target.toLowerCase()}.xlsx`, "Excel (xlsx)", mime, ".xlsx");
+}
+function igHtml(){
+  return `<div class="dcard" style="margin-bottom:14px"><h3>Nhập dữ liệu Excel</h3>
+    <p class="note" style="margin:0 0 10px">Chọn bảng cần nhập, chọn file Excel (có thể nhiều sheet), ghép cột nếu cần, xem trước rồi nhập. Dòng trùng sẽ được bỏ qua.</p>
+    <div class="ckmeta"><label>Nhập vào bảng<select class="in" id="igT" onchange="igSetTarget(this.value)">${Object.keys(IG_TARGETS).map(k => `<option value="${k}" ${k === IG.target ? "selected" : ""}>${esc(IG_TARGETS[k].label)}</option>`).join("")}</select></label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn primary" style="cursor:pointer">Chọn file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="igLoad(this)"></label>
+      <button class="btn ghost" onclick="igTemplate()">Tải file mẫu</button></div>
+    <div id="igSheets"></div><div id="igMap"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreview()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button></div>
+    <div id="igSum"></div></div>
+    <div class="dcard" style="margin-bottom:14px"><h3>Nhật ký nhập dữ liệu</h3>${igLogHtml()}</div>`;
+}
+function igSetTarget(v){ IG.target = v; IG.map = {}; IG.plan = null; document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) { IG.sheets = igLoadRows(IG.wb, IG.X); IG.sheets.forEach((sh, i) => { sh.index = i; }); igRefresh(); } }
+
+/* ===== Giai đoạn 3: nhật ký nhập, so sánh khối lượng tháng với kế hoạch năm, cảnh báo chưa thực hiện ===== */
+const cmp = {m: 0};
+function igLogAdd(target, added, dup, errs, per){
+  DB.IMP_LOG = DB.IMP_LOG || [];
+  DB.IMP_LOG.push([new Date().toISOString(), (user && user.name) || "", IG_TARGETS[target].label, String(added), String(dup), String(errs), (per || []).join("; ")]);
+  if (DB.IMP_LOG.length > 200) DB.IMP_LOG.splice(0, DB.IMP_LOG.length - 200);
+}
+function igLogHtml(){
+  const rows = (DB.IMP_LOG || []).slice(-10).reverse();
+  if (!rows.length) return '<p class="muted" style="margin:6px 0 0">Chưa có lần nhập nào.</p>';
+  return `<div style="overflow-x:auto;margin-top:6px"><table class="btt"><thead><tr><th>Thời điểm</th><th>Người nhập</th><th>Bảng</th><th>Mới</th><th>Trùng</th><th>Lỗi</th><th>Chi tiết</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r[0]).toLocaleString("vi-VN"))}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td style="text-align:left">${esc(r[6])}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function khpmCompareHtml(){
+  const y = khpm.year; if (!y) return "";
+  const now = khpmNow();
+  const m = cmp.m || now.m;
+  const mm = igPad(m), prefix = `${y}-${mm}-`;
+  const todayIso = `${now.y}-${igPad(now.m)}-${igPad(vnNow().getDate())}`;
+  const occ = (DB.LICH_BD || []).filter(x => String(x[1] || "").indexOf(prefix) === 0);
+  const plan = (DB.KHPM || []).filter(r => r[0] === y && !khpmIsHuy(r)).map(r => ({r, kh: (JSON.parse(r[7] || "[]"))[m - 1] || ""})).filter(x => x.kh && x.kh !== "R");
+  const warn = [], ok = [], extra = [];
+  plan.forEach(({r, kh}) => {
+    const name = igN(r[4]);
+    const inLich = occ.filter(x => igN(x[3]) === name);
+    if (!inLich.length) { warn.push({type: "Chưa đưa vào lịch", name: r[4], kh, note: `Kế hoạch tháng ${m} (mã ${kh}) nhưng chưa có công việc trong Lịch bảo trì`}); return; }
+    const done = inLich.filter(x => String(x[8] || "").toLowerCase().indexOf("hoàn thành") === 0 && String(x[8] || "").toLowerCase().indexOf("chưa") < 0).length;
+    const overdue = inLich.filter(x => x[1] < todayIso && !(String(x[8] || "").toLowerCase().indexOf("hoàn thành") === 0 && String(x[8] || "").toLowerCase().indexOf("chưa") < 0));
+    if (overdue.length) warn.push({type: "Chưa thực hiện", name: r[4], kh, note: `${overdue.length} công việc đã quá ngày mà chưa hoàn thành (${overdue.map(x => x[1]).join(", ")})`});
+    else ok.push({name: r[4], kh, note: `${done}/${inLich.length} đã hoàn thành`});
+  });
+  const planNames = new Set(plan.map(x => igN(x.r[4])));
+  occ.forEach(x => { if (!planNames.has(igN(x[3]))) extra.push(x); });
+  const done = occ.filter(x => String(x[8] || "").toLowerCase().indexOf("hoàn thành") === 0 && String(x[8] || "").toLowerCase().indexOf("chưa") < 0).length;
+  const opt = Array.from({length: 12}, (_, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>Tháng ${i + 1}</option>`).join("");
+  const warnHtml = warn.length ? warn.map(w => `<div class="khpm-warn"><b>${esc(w.type)}:</b> ${esc(w.name)} <small class="muted">· ${esc(w.note)}</small></div>`).join("") : '<p class="muted" style="margin:6px 0 0">Không có cảnh báo.</p>';
+  const extraHtml = extra.length ? `<p class="muted" style="margin:8px 0 0">Ngoài kế hoạch năm: ${extra.length} công việc (ví dụ ${esc(extra.slice(0, 3).map(x => x[3]).join(", "))}).</p>` : "";
+  return `<div class="dcard" style="margin-bottom:14px"><div class="bthead"><div class="bttl"><span class="tico">${ICON.KHPM}</span><div><b>So sánh khối lượng tháng với kế hoạch năm ${y}</b><small class="muted">Đối chiếu các hạng mục có kế hoạch trong tháng với công việc thực tế trong Lịch bảo trì.</small></div></div>
+      <select class="in" style="width:auto" onchange="cmp.m=+this.value;render()">${opt}</select></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <div class="kpi"><b>${plan.length}</b><span>Hạng mục kế hoạch tháng</span></div>
+      <div class="kpi"><b>${occ.length}</b><span>Công việc trong Lịch</span></div>
+      <div class="kpi"><b>${done}</b><span>Đã hoàn thành</span></div>
+      <div class="kpi ${warn.length ? "warn" : ""}"><b>${warn.length}</b><span>Cảnh báo</span></div>
+    </div>
+    <h4 style="margin:12px 0 4px">Cảnh báo</h4>${warnHtml}
+    <h4 style="margin:12px 0 4px">Đạt</h4>${ok.length ? ok.map(o => `<div class="khpm-ok-row">${esc(o.name)} <small class="muted">· ${esc(o.note)}</small></div>`).join("") : '<p class="muted" style="margin:6px 0 0">Chưa có hạng mục đạt.</p>'}
+    ${extraHtml}</div>`;
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -3068,7 +3364,7 @@ function render(){
     document.getElementById("khpmbox").style.display = "block";
     document.getElementById("title").innerHTML = tIcon("KHPM") + "Kế hoạch năm";
     document.getElementById("sub").textContent = "Kế hoạch bảo trì và vận hành nhiều năm, theo tháng";
-    renderNav(); document.getElementById("khpmbox").innerHTML = khpmHtml();
+    renderNav(); document.getElementById("khpmbox").innerHTML = khpmHtml() + khpmCompareHtml();
     return;
   }
   if (cur === "SUA_CHUA") {
@@ -3116,6 +3412,7 @@ function render(){
     renderNav(); renderKP();
     return;
   }
+  if (cur === "IMPORT" && !dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được nhập Excel."); cur = "DASH"; render(); return; }
   if (cur === "IMPORT") {
     ["dash","perm","otdash","khosum","dnsum","ckht","lichbd"].forEach(id => document.getElementById(id).style.display = "none");
     document.querySelector(".actions").style.display = "none";
@@ -3124,8 +3421,7 @@ function render(){
     document.getElementById("impbox").style.display = "block";
     document.getElementById("title").innerHTML = tIcon("IMPORT") + "Nhập dữ liệu Excel";
     document.getElementById("sub").textContent = "Nhập nhanh dữ liệu từ file Excel có sẵn, không cần nhập tay";
-    renderNav(); renderImp();
-    if (!document.getElementById("impMulti")) document.getElementById("impbox").insertAdjacentHTML("afterbegin", impMHtml()); else impMShow();
+    renderNav(); document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) igRefresh();
     return;
   }
   if (cur === "LICH_BD") {
