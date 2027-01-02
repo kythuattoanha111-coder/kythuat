@@ -634,42 +634,17 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .ui-modal{padding:0;align-items:stretch}
   .ui-box{max-width:none;max-height:none;height:100%;border-radius:0}
 }
-/* Bản ghi mới: toàn màn hình trên điện thoại, hộp thoại giữa màn hình trên máy tính */
-#drawer.is-new{}
+/* Bản ghi mới: toàn màn hình trên điện thoại, hộp thoại giữa màn hình trên máy tính; đóng là ẩn hẳn */
 @media (max-width:860px){
-  #drawer.is-new{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;border-radius:0!important;transform:none!important}
+  #drawer.is-new{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;border-radius:0!important}
+  #drawer.is-new:not(.open){transform:translateY(100%)!important;visibility:hidden;opacity:0}
+  #drawer.is-new.open{transform:none!important;visibility:visible;opacity:1}
 }
 @media (min-width:861px){
   #drawer.is-new{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:min(560px,92vw)!important;max-height:90vh!important;height:auto!important;border-radius:18px!important;transform:translate(-50%,-50%)!important}
+  #drawer.is-new:not(.open){visibility:hidden;opacity:0;pointer-events:none}
+  #drawer.is-new.open{visibility:visible;opacity:1}
 }
-/* ===== Nút bấm thống nhất, rõ và chuyên nghiệp ===== */
-.btn{min-height:42px;padding:10px 18px;border-radius:12px;font-weight:600;font-size:14.5px;letter-spacing:.15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,filter .2s ease,background .2s ease,color .2s ease;user-select:none;-webkit-tap-highlight-color:transparent}
-.btn:hover{transform:translateY(-1px)}
-.btn:active{transform:translateY(0) scale(.98)}
-.btn:focus-visible{outline:3px solid rgba(31,181,190,.45);outline-offset:2px}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.btn.primary{background:linear-gradient(135deg,#2FC9CF,#14A8B2);color:#fff;border:0;box-shadow:0 6px 16px rgba(20,168,178,.32)}
-.btn.primary:hover{box-shadow:0 10px 22px rgba(20,168,178,.40);filter:brightness(1.04)}
-.btn.ghost{background:#fff;color:#0F7F86;border:1.5px solid #B9E3E6;box-shadow:none}
-.btn.ghost:hover{background:#F2FBFB;border-color:#7FD3D8}
-.btn.danger{background:linear-gradient(135deg,#F25F5C,#D92D20);color:#fff;border:0;box-shadow:0 6px 16px rgba(217,45,32,.25)}
-.btn.danger:hover{filter:brightness(1.05)}
-.btn small{font-weight:500;opacity:.85}
-.del{width:32px;height:32px;border-radius:50%;border:0;background:#FDECEC;color:#B42318;font-weight:700;cursor:pointer;transition:transform .15s,background .2s}
-.del:hover{background:#FBD5D5;transform:scale(1.08)}
-.del:active{transform:scale(.94)}
-.ui-foot .btn{min-width:110px}
-@media (max-width:860px){ .btn{min-height:46px;font-size:15px} .ui-foot{position:sticky;bottom:0;background:#E9EEF1} }
-/* Trang con của Điện nước */
-#dnnew > section.kpis{margin-bottom:14px}
-.khpm-huy{background:#F1F3F5;color:#98A2B3;text-decoration:line-through}
-.khpm-row-huy td{opacity:.75}
-.khpm-trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(197,204,211,.6);flex-wrap:wrap}
-.impm-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
-.impm-sum{background:#F2FBFB;border:1px solid #B9E3E6;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
-.ig-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
-.khpm-warn{background:#FDECEC;border:1px solid #F5C2C0;color:#7A271A;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
-.khpm-ok-row{background:#E8F8EF;border:1px solid #BDE7CF;color:#135C33;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -1085,7 +1060,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.4";
+const APP_VERSION = "v2.1";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2282,7 +2257,7 @@ async function igLoad(input){
   IG.X = X; IG.fileName = f.name; IG.wb = X.read(await f.arrayBuffer(), {type: "array"});
   IG.sheets = igLoadRows(IG.wb, X);
   IG.sheets.forEach((sh, i) => { sh.index = i; });
-  IG.map = {}; IG.plan = null;
+  IG.map = {}; IG.plan = null; IG.range = null;
   igRefresh();
 }
 function igRefresh(){
@@ -2306,6 +2281,7 @@ function igRefresh(){
     const ok = sh.score >= 2;
     return `<label class="ig-row"><input type="checkbox" data-i="${i}" ${ok ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">${ok ? `tìm thấy ${sh.score} cột khớp, ${Math.max(0, sh.rows.length - sh.hi - 1)} dòng` : "không khớp bảng này (bỏ qua)"}</small></label>`;
   }).join("");
+  box.insertAdjacentHTML("beforeend", igRangeHtml());
   box.querySelectorAll("input[type=checkbox]").forEach(c => c.onchange = igRefreshMap);
   igRefreshMap();
 }
@@ -2495,7 +2471,7 @@ function igHtml(){
     <div id="igSum"></div></div>
     <div class="dcard" style="margin-bottom:14px"><h3>Nhật ký nhập dữ liệu</h3>${igLogHtml()}</div>`;
 }
-function igSetTarget(v){ IG.target = v; IG.map = {}; IG.plan = null; document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) { IG.sheets = igLoadRows(IG.wb, IG.X); IG.sheets.forEach((sh, i) => { sh.index = i; }); igRefresh(); } }
+function igSetTarget(v){ IG.target = v; IG.map = {}; IG.plan = null; IG.range = null; document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) { IG.sheets = igLoadRows(IG.wb, IG.X); IG.sheets.forEach((sh, i) => { sh.index = i; }); igRefresh(); } }
 
 /* ===== Giai đoạn 3: nhật ký nhập, so sánh khối lượng tháng với kế hoạch năm, cảnh báo chưa thực hiện ===== */
 const cmp = {m: 0};
@@ -2616,9 +2592,14 @@ function igGridPreview(target){
   if (!sel.length) { showWarn("Không tìm thấy bảng lưới (dòng ngày) trong sheet đã chọn."); return null; }
   const existing = new Set((DB[target] || []).map(r => String(r[0]) + "|" + igN(r[1])));
   const recs = [], per = []; let dup = 0;
+  const fromV = (document.getElementById("igFrom") || {value: ""}).value, toV = (document.getElementById("igTo") || {value: ""}).value;
+  if (!fromV || !toV || fromV > toV) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
+  let outside = 0;
   sel.forEach(sh => {
-    const p = igGridRecs(sh, target);
-    const groups = igGridGroup(p.recs, target);
+    const p0 = igGridRecs(sh, target);
+    const inR = p0.recs.filter(rc => rc[0] >= fromV && rc[0] <= toV);
+    outside += p0.recs.length - inR.length;
+    const groups = igGridGroup(inR, target);
     let ok = 0, sDup = 0;
     groups.forEach(g => {
       const key = g.from + "|" + igN(g.name);
@@ -2628,6 +2609,8 @@ function igGridPreview(target){
     });
     per.push(`${sh.name}: ${ok} nhân viên-kỳ mới, ${sDup} trùng`);
   });
+  if (outside) per.push(`Bỏ qua ${outside} ô ngoài khoảng ${fromV} → ${toV}`);
+  if (!recs.length) { showWarn("Không có dữ liệu nào trong khoảng thời gian đã chọn."); }
   IG.plan = {recs, dup, errs: [], createHM: 0, per};
   const sample = recs.slice(0, 6).map(x => `<tr><td>${esc(x.rec[0])}</td><td>${esc(x.rec[1])}</td><td style="text-align:left;font-size:12px">${esc(x.rec[2].split("|").filter(Boolean).slice(0, 10).join(" "))}…</td></tr>`).join("");
   document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} nhân viên theo kỳ mới · ${dup} trùng (bỏ qua)
@@ -2652,6 +2635,32 @@ async function igCleanOld(){
   await saveFileAs(new Blob([JSON.stringify(backup)], {type: mime}), "sao-luu-truc-cham-cong.json", "Tệp sao lưu (json)", mime, ".json");
   tabs.forEach(t => { DB[t] = (DB[t] || []).filter(r => !igOldRows(t).includes(r)); });
   render(); toast(`Đã dọn ${total} dòng nhập cũ`);
+}
+
+/* ===== Nhập lịch trực và chấm công theo khoảng thời gian đã chọn ===== */
+function igAddDays(iso, n){
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
+  return `${d.getUTCFullYear()}-${igPad(d.getUTCMonth() + 1)}-${igPad(d.getUTCDate())}`;
+}
+function igGridDefaultRange(target, sheets){
+  const all = [];
+  sheets.forEach(sh => { if (sh.grid) Object.values(sh.grid.cols).forEach(d => all.push(d)); });
+  if (!all.length) return null;
+  all.sort();
+  const min = all[0], max = all[all.length - 1];
+  if (target === "CHAM_CONG") { const from = igPeriodStart(min, "CHAM_CONG"); return {from, to: igAddDays(from, 30)}; }
+  const y = +max.slice(0, 4), m = +max.slice(5, 7);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return {from: min.slice(0, 7) + "-01", to: `${y}-${igPad(m)}-${igPad(last)}`};
+}
+function igRangeHtml(){
+  if (!IG_GRID_TARGETS[IG.target]) return "";
+  if (!IG.range) IG.range = igGridDefaultRange(IG.target, IG.sheets);
+  if (!IG.range) return "";
+  const lab = IG.target === "TRUC_CA" ? "Lịch trực: đầu tháng đến cuối tháng" : "Chấm công: từ ngày 25 đến ngày 24 tháng sau";
+  return `<div class="impm-sum" style="margin-top:10px"><b>Khoảng thời gian nhập</b> <small class="muted">(${lab})</small>
+    <div class="ckmeta" style="margin-top:8px"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
+    <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small></div>`;
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
