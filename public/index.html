@@ -2288,6 +2288,7 @@ function igRefresh(){
 function igSelected(){ return [...document.querySelectorAll("#igSheets input[type=checkbox]")].filter(c => c.checked).map(c => IG.sheets[+c.dataset.i]).filter(Boolean); }
 function igRefreshMap(){
   const sel = igSelected();
+  if (IG_GRID_TARGETS[IG.target] && sel.some(sh => sh.grid)) { document.getElementById("igMap").innerHTML = '<p class="muted" style="margin:10px 0 0">Bảng lưới theo ngày: không cần ghép cột, app tự đọc ngày, nhân viên và ký hiệu.</p>'; return; }
   const fields = igFields(IG.target);
   const uniq = new Map();
   sel.forEach(sh => sh.heads.forEach(h => { if (!uniq.has(h.n)) uniq.set(h.n, h.name); }));
@@ -2410,7 +2411,10 @@ function igDo(){
   let added = 0;
   const upsertMode = (IG_TARGETS[target] || {}).upsert;
   if (IG_GRID_TARGETS[target]) {
-    plan.recs.forEach(({rec}) => { DB[target].push(rec.slice(0, 4)); added++; });
+    plan.recs.forEach(({rec, replace}) => {
+      if (replace) DB[target] = DB[target].filter(r => !(String(r[0]) === String(rec[0]) && igN(r[1]) === igN(rec[1])));
+      DB[target].push(rec.slice(0, 4)); added++;
+    });
     const page = target === "TRUC_CA" ? "NS_TRUC" : "NS_CHAM";
     if (plan.recs.length) { nsFrom[page] = plan.recs[0].rec[0]; cur = page; }
     IG.plan = null; igLogAdd(target, added, plan.dup, 0, plan.per);
@@ -2594,7 +2598,8 @@ function igGridPreview(target){
   const recs = [], per = []; let dup = 0;
   const fromV = (document.getElementById("igFrom") || {value: ""}).value, toV = (document.getElementById("igTo") || {value: ""}).value;
   if (!fromV || !toV || fromV > toV) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
-  let outside = 0;
+  let outside = 0, replaced = 0;
+  const overwrite = !!(document.getElementById("igOverwrite") || {}).checked;
   sel.forEach(sh => {
     const p0 = igGridRecs(sh, target);
     const inR = p0.recs.filter(rc => rc[0] >= fromV && rc[0] <= toV);
@@ -2603,13 +2608,15 @@ function igGridPreview(target){
     let ok = 0, sDup = 0;
     groups.forEach(g => {
       const key = g.from + "|" + igN(g.name);
-      if (existing.has(key)) { dup++; sDup++; return; }
-      existing.add(key); ok++;
-      recs.push({rec: [g.from, g.name, g.codes.join("|"), g.ot.join("|")], sheet: sh.name});
+      if (existing.has(key) && !overwrite) { dup++; sDup++; return; }
+      if (existing.has(key)) { replaced++; ok++; } else { ok++; }
+      existing.add(key);
+      recs.push({rec: [g.from, g.name, g.codes.join("|"), g.ot.join("|")], sheet: sh.name, replace: existing.has(key) && overwrite});
     });
     per.push(`${sh.name}: ${ok} nhân viên-kỳ mới, ${sDup} trùng`);
   });
   if (outside) per.push(`Bỏ qua ${outside} ô ngoài khoảng ${fromV} → ${toV}`);
+  if (overwrite) per.push(`Ghi đè ${replaced} nhân viên-kỳ đã có`);
   if (!recs.length) { showWarn("Không có dữ liệu nào trong khoảng thời gian đã chọn."); }
   IG.plan = {recs, dup, errs: [], createHM: 0, per};
   const sample = recs.slice(0, 6).map(x => `<tr><td>${esc(x.rec[0])}</td><td>${esc(x.rec[1])}</td><td style="text-align:left;font-size:12px">${esc(x.rec[2].split("|").filter(Boolean).slice(0, 10).join(" "))}…</td></tr>`).join("");
@@ -2660,7 +2667,8 @@ function igRangeHtml(){
   const lab = IG.target === "TRUC_CA" ? "Lịch trực: đầu tháng đến cuối tháng" : "Chấm công: từ ngày 25 đến ngày 24 tháng sau";
   return `<div class="impm-sum" style="margin-top:10px"><b>Khoảng thời gian nhập</b> <small class="muted">(${lab})</small>
     <div class="ckmeta" style="margin-top:8px"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
-    <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small></div>`;
+    <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igOverwrite"> <b>Ghi đè kỳ đã có</b> <small class="muted">(dùng khi sửa lại ký hiệu của kỳ đã nhập)</small></label></div>`;
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
