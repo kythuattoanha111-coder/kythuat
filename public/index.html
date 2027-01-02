@@ -2601,6 +2601,16 @@ function igGridPreview(target){
   if (!auto && (!fromV0 || !toV0 || fromV0 > toV0)) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
   let fromV = fromV0, toV = toV0;
   let outside = 0, replaced = 0;
+  const kindOf = nm => /trực/i.test(nm) ? "TRUC_CA" : (/công|aden|chấm/i.test(nm) ? "CHAM_CONG" : "");
+  const wrong = sel.filter(sh => kindOf(sh.name) && kindOf(sh.name) !== target);
+  if (wrong.length) {
+    const names = wrong.map(sh => sh.name).join(", ");
+    const need = kindOf(wrong[0].name) === "CHAM_CONG" ? "Chấm công" : "Lịch trực ca";
+    showWarn(`Sheet "${names}" thuộc bảng ${need}. Hãy chọn đúng bảng "${need}" trước khi nhập.`);
+    document.getElementById("igSum").innerHTML = `<div class="impm-sum" style="background:#FDECEC;border-color:#F5C2C0"><b>Chưa nhập:</b> sheet "${esc(names)}" là bảng ${need}. Chọn lại "Nhập vào bảng: ${need}" rồi xem trước.</div>`;
+    IG.plan = null;
+    return null;
+  }
   const overwrite = !!(document.getElementById("igOverwrite") || {}).checked;
   sel.forEach(sh => {
     const p0 = igGridRecs(sh, target);
