@@ -618,6 +618,9 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
 .gt-in{overflow-x:auto}
 .gt-l{position:sticky;left:0;z-index:3;background:#fff;min-width:150px}
 .gt-grp .gt-l,.gt-row .gt-l{background:#fff}
+.mr-ok td{background:#F3FBF6}
+.mr-warn td{background:#FFF8E6}
+.mr-bad td{background:#FDECEC}
 .khpm-tbl td,.khpm-tbl th{text-align:center;font-size:12px;padding:6px 4px;min-width:44px}
 .khpm-tbl td:nth-child(2){min-width:200px}
 .khpm-tbl .khpm-sec td{background:#E6F4F1;color:#0B5E57;font-weight:700;text-align:left}
@@ -634,42 +637,17 @@ tbody tr:hover td{background:rgba(31,181,190,.06)}
   .ui-modal{padding:0;align-items:stretch}
   .ui-box{max-width:none;max-height:none;height:100%;border-radius:0}
 }
-/* Bản ghi mới: toàn màn hình trên điện thoại, hộp thoại giữa màn hình trên máy tính */
-#drawer.is-new{}
+/* Bản ghi mới: toàn màn hình trên điện thoại, hộp thoại giữa màn hình trên máy tính; đóng là ẩn hẳn */
 @media (max-width:860px){
-  #drawer.is-new{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;border-radius:0!important;transform:none!important}
+  #drawer.is-new{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:100%!important;border-radius:0!important}
+  #drawer.is-new:not(.open){transform:translateY(100%)!important;visibility:hidden;opacity:0}
+  #drawer.is-new.open{transform:none!important;visibility:visible;opacity:1}
 }
 @media (min-width:861px){
   #drawer.is-new{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:min(560px,92vw)!important;max-height:90vh!important;height:auto!important;border-radius:18px!important;transform:translate(-50%,-50%)!important}
+  #drawer.is-new:not(.open){visibility:hidden;opacity:0;pointer-events:none}
+  #drawer.is-new.open{visibility:visible;opacity:1}
 }
-/* ===== Nút bấm thống nhất, rõ và chuyên nghiệp ===== */
-.btn{min-height:42px;padding:10px 18px;border-radius:12px;font-weight:600;font-size:14.5px;letter-spacing:.15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,filter .2s ease,background .2s ease,color .2s ease;user-select:none;-webkit-tap-highlight-color:transparent}
-.btn:hover{transform:translateY(-1px)}
-.btn:active{transform:translateY(0) scale(.98)}
-.btn:focus-visible{outline:3px solid rgba(31,181,190,.45);outline-offset:2px}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.btn.primary{background:linear-gradient(135deg,#2FC9CF,#14A8B2);color:#fff;border:0;box-shadow:0 6px 16px rgba(20,168,178,.32)}
-.btn.primary:hover{box-shadow:0 10px 22px rgba(20,168,178,.40);filter:brightness(1.04)}
-.btn.ghost{background:#fff;color:#0F7F86;border:1.5px solid #B9E3E6;box-shadow:none}
-.btn.ghost:hover{background:#F2FBFB;border-color:#7FD3D8}
-.btn.danger{background:linear-gradient(135deg,#F25F5C,#D92D20);color:#fff;border:0;box-shadow:0 6px 16px rgba(217,45,32,.25)}
-.btn.danger:hover{filter:brightness(1.05)}
-.btn small{font-weight:500;opacity:.85}
-.del{width:32px;height:32px;border-radius:50%;border:0;background:#FDECEC;color:#B42318;font-weight:700;cursor:pointer;transition:transform .15s,background .2s}
-.del:hover{background:#FBD5D5;transform:scale(1.08)}
-.del:active{transform:scale(.94)}
-.ui-foot .btn{min-width:110px}
-@media (max-width:860px){ .btn{min-height:46px;font-size:15px} .ui-foot{position:sticky;bottom:0;background:#E9EEF1} }
-/* Trang con của Điện nước */
-#dnnew > section.kpis{margin-bottom:14px}
-.khpm-huy{background:#F1F3F5;color:#98A2B3;text-decoration:line-through}
-.khpm-row-huy td{opacity:.75}
-.khpm-trash-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(197,204,211,.6);flex-wrap:wrap}
-.impm-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
-.impm-sum{background:#F2FBFB;border:1px solid #B9E3E6;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
-.ig-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(197,204,211,.5)}
-.khpm-warn{background:#FDECEC;border:1px solid #F5C2C0;color:#7A271A;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
-.khpm-ok-row{background:#E8F8EF;border:1px solid #BDE7CF;color:#135C33;border-radius:12px;padding:8px 12px;margin-top:6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -1085,7 +1063,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.5";
+const APP_VERSION = "v3.6";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2282,7 +2260,7 @@ async function igLoad(input){
   IG.X = X; IG.fileName = f.name; IG.wb = X.read(await f.arrayBuffer(), {type: "array"});
   IG.sheets = igLoadRows(IG.wb, X);
   IG.sheets.forEach((sh, i) => { sh.index = i; });
-  IG.map = {}; IG.plan = null;
+  IG.map = {}; IG.plan = null; IG.range = null;
   igRefresh();
 }
 function igRefresh(){
@@ -2306,12 +2284,14 @@ function igRefresh(){
     const ok = sh.score >= 2;
     return `<label class="ig-row"><input type="checkbox" data-i="${i}" ${ok ? "checked" : ""}> <b>${esc(sh.name)}</b> <small class="muted">${ok ? `tìm thấy ${sh.score} cột khớp, ${Math.max(0, sh.rows.length - sh.hi - 1)} dòng` : "không khớp bảng này (bỏ qua)"}</small></label>`;
   }).join("");
+  box.insertAdjacentHTML("beforeend", igRangeHtml());
   box.querySelectorAll("input[type=checkbox]").forEach(c => c.onchange = igRefreshMap);
   igRefreshMap();
 }
 function igSelected(){ return [...document.querySelectorAll("#igSheets input[type=checkbox]")].filter(c => c.checked).map(c => IG.sheets[+c.dataset.i]).filter(Boolean); }
 function igRefreshMap(){
   const sel = igSelected();
+  if (IG_GRID_TARGETS[IG.target] && sel.some(sh => sh.grid)) { document.getElementById("igMap").innerHTML = '<p class="muted" style="margin:10px 0 0">Bảng lưới theo ngày: không cần ghép cột, app tự đọc ngày, nhân viên và ký hiệu.</p>'; return; }
   const fields = igFields(IG.target);
   const uniq = new Map();
   sel.forEach(sh => sh.heads.forEach(h => { if (!uniq.has(h.n)) uniq.set(h.n, h.name); }));
@@ -2434,7 +2414,10 @@ function igDo(){
   let added = 0;
   const upsertMode = (IG_TARGETS[target] || {}).upsert;
   if (IG_GRID_TARGETS[target]) {
-    plan.recs.forEach(({rec}) => { DB[target].push(rec.slice(0, 4)); added++; });
+    plan.recs.forEach(({rec, replace}) => {
+      if (replace) DB[target] = DB[target].filter(r => !(String(r[0]) === String(rec[0]) && igN(r[1]) === igN(rec[1])));
+      DB[target].push(rec.slice(0, 4)); added++;
+    });
     const page = target === "TRUC_CA" ? "NS_TRUC" : "NS_CHAM";
     if (plan.recs.length) { nsFrom[page] = plan.recs[0].rec[0]; cur = page; }
     IG.plan = null; igLogAdd(target, added, plan.dup, 0, plan.per);
@@ -2491,11 +2474,11 @@ function igHtml(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn primary" style="cursor:pointer">Chọn file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="igLoad(this)"></label>
       <button class="btn ghost" onclick="igTemplate()">Tải file mẫu</button></div>
     <div id="igSheets"></div><div id="igMap"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreview()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button>${dnBillCan() ? '<button class="btn danger" onclick="igCleanOld()">Dọn dữ liệu nhập cũ (Lịch trực, Chấm công)</button>' : ""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreviewSafe()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button>${dnBillCan() ? '<button class="btn danger" onclick="igCleanOld()">Dọn dữ liệu nhập cũ (Lịch trực, Chấm công)</button>' : ""}</div>
     <div id="igSum"></div></div>
     <div class="dcard" style="margin-bottom:14px"><h3>Nhật ký nhập dữ liệu</h3>${igLogHtml()}</div>`;
 }
-function igSetTarget(v){ IG.target = v; IG.map = {}; IG.plan = null; document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) { IG.sheets = igLoadRows(IG.wb, IG.X); IG.sheets.forEach((sh, i) => { sh.index = i; }); igRefresh(); } }
+function igSetTarget(v){ IG.target = v; IG.map = {}; IG.plan = null; IG.range = null; document.getElementById("impbox").innerHTML = igHtml(); if (IG.sheets.length) { IG.sheets = igLoadRows(IG.wb, IG.X); IG.sheets.forEach((sh, i) => { sh.index = i; }); igRefresh(); } }
 
 /* ===== Giai đoạn 3: nhật ký nhập, so sánh khối lượng tháng với kế hoạch năm, cảnh báo chưa thực hiện ===== */
 const cmp = {m: 0};
@@ -2616,18 +2599,48 @@ function igGridPreview(target){
   if (!sel.length) { showWarn("Không tìm thấy bảng lưới (dòng ngày) trong sheet đã chọn."); return null; }
   const existing = new Set((DB[target] || []).map(r => String(r[0]) + "|" + igN(r[1])));
   const recs = [], per = []; let dup = 0;
+  const auto = !!(document.getElementById("igAuto") || {checked: true}).checked;
+  const fromV0 = (document.getElementById("igFrom") || {value: ""}).value, toV0 = (document.getElementById("igTo") || {value: ""}).value;
+  if (!auto && (!fromV0 || !toV0 || fromV0 > toV0)) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
+  let fromV = fromV0, toV = toV0;
+  let outside = 0, replaced = 0;
+  const kindOf = nm => /trực/i.test(nm) ? "TRUC_CA" : (/công|aden|chấm/i.test(nm) ? "CHAM_CONG" : "");
+  const wrong = sel.filter(sh => kindOf(sh.name) && kindOf(sh.name) !== target);
+  if (wrong.length) {
+    const names = wrong.map(sh => sh.name).join(", ");
+    const need = kindOf(wrong[0].name) === "CHAM_CONG" ? "Chấm công" : "Lịch trực ca";
+    showWarn(`Sheet "${names}" thuộc bảng ${need}. Hãy chọn đúng bảng "${need}" trước khi nhập.`);
+    document.getElementById("igSum").innerHTML = `<div class="impm-sum" style="background:#FDECEC;border-color:#F5C2C0"><b>Chưa nhập:</b> sheet "${esc(names)}" là bảng ${need}. Chọn lại "Nhập vào bảng: ${need}" rồi xem trước.</div>`;
+    IG.plan = null;
+    return null;
+  }
+  const overwrite = !!(document.getElementById("igOverwrite") || {}).checked;
   sel.forEach(sh => {
-    const p = igGridRecs(sh, target);
-    const groups = igGridGroup(p.recs, target);
+    const p0 = igGridRecs(sh, target);
+    let rg = {from: fromV0, to: toV0};
+    if (auto) rg = igGridDefaultRange(target, [sh]) || rg;
+    const inR = p0.recs.filter(rc => rc[0] >= rg.from && rc[0] <= rg.to);
+    outside += p0.recs.length - inR.length;
+    const groups = igGridGroup(inR.map(rec => ({rec})), target);
     let ok = 0, sDup = 0;
     groups.forEach(g => {
       const key = g.from + "|" + igN(g.name);
-      if (existing.has(key)) { dup++; sDup++; return; }
-      existing.add(key); ok++;
-      recs.push({rec: [g.from, g.name, g.codes.join("|"), g.ot.join("|")], sheet: sh.name});
+      if (existing.has(key) && !overwrite) { dup++; sDup++; return; }
+      if (existing.has(key)) { replaced++; ok++; } else { ok++; }
+      existing.add(key);
+      recs.push({rec: [g.from, g.name, g.codes.join("|"), g.ot.join("|")], sheet: sh.name, replace: existing.has(key) && overwrite});
     });
     per.push(`${sh.name}: ${ok} nhân viên-kỳ mới, ${sDup} trùng`);
   });
+  if (outside) per.push(`Bỏ qua ${outside} ô ngoài khoảng đã xác định cho từng sheet`);
+  if (overwrite) per.push(`Ghi đè ${replaced} nhân viên-kỳ đã có`);
+  if (!recs.length) {
+    const all = []; sel.forEach(sh => { if (sh.grid) Object.values(sh.grid.cols).forEach(d => all.push(d)); });
+    all.sort();
+    const hint = all.length && !auto ? `File có ngày từ ${all[0].split("-").reverse().join("/")} đến ${all[all.length - 1].split("-").reverse().join("/")}, nằm ngoài khoảng bạn chọn (${fromV.split("-").reverse().join("/")} – ${toV.split("-").reverse().join("/")}). Kiểm tra lại năm trong ô ngày.` : (all.length ? `File có ngày từ ${all[0].split("-").reverse().join("/")} đến ${all[all.length - 1].split("-").reverse().join("/")}.` : "File không có dòng ngày nào.");
+    showWarn("Không có dữ liệu trong khoảng đã chọn. " + hint);
+    document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> 0 dòng. ${esc(hint)}</div>`;
+  }
   IG.plan = {recs, dup, errs: [], createHM: 0, per};
   const sample = recs.slice(0, 6).map(x => `<tr><td>${esc(x.rec[0])}</td><td>${esc(x.rec[1])}</td><td style="text-align:left;font-size:12px">${esc(x.rec[2].split("|").filter(Boolean).slice(0, 10).join(" "))}…</td></tr>`).join("");
   document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} nhân viên theo kỳ mới · ${dup} trùng (bỏ qua)
@@ -2652,6 +2665,356 @@ async function igCleanOld(){
   await saveFileAs(new Blob([JSON.stringify(backup)], {type: mime}), "sao-luu-truc-cham-cong.json", "Tệp sao lưu (json)", mime, ".json");
   tabs.forEach(t => { DB[t] = (DB[t] || []).filter(r => !igOldRows(t).includes(r)); });
   render(); toast(`Đã dọn ${total} dòng nhập cũ`);
+}
+
+/* ===== Nhập lịch trực và chấm công theo khoảng thời gian đã chọn ===== */
+function igAddDays(iso, n){
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
+  return `${d.getUTCFullYear()}-${igPad(d.getUTCMonth() + 1)}-${igPad(d.getUTCDate())}`;
+}
+function igGridDefaultRange(target, sheets){
+  const all = [];
+  sheets.forEach(sh => { if (sh.grid) Object.values(sh.grid.cols).forEach(d => all.push(d)); });
+  if (!all.length) return null;
+  all.sort();
+  const min = all[0], max = all[all.length - 1];
+  if (target === "CHAM_CONG") { const from = igPeriodStart(min, "CHAM_CONG"); return {from, to: igAddDays(from, 30)}; }
+  const y = +max.slice(0, 4), m = +max.slice(5, 7);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return {from: min.slice(0, 7) + "-01", to: `${y}-${igPad(m)}-${igPad(last)}`};
+}
+function igPreviewSafe(){
+  try { return igPreview(); }
+  catch (e) { console.error(e); showWarn("Không xem trước được: " + (e && e.message ? e.message : e)); return null; }
+}
+function igAutoToggle(){
+  const a = document.getElementById("igAuto").checked;
+  document.getElementById("igRangeBox").style.display = a ? "none" : "grid";
+}
+function igRangeHtml(){
+  if (!IG_GRID_TARGETS[IG.target]) return "";
+  if (!IG.range) IG.range = igGridDefaultRange(IG.target, IG.sheets);
+  if (!IG.range) return "";
+  const lab = IG.target === "TRUC_CA" ? "Lịch trực: đầu tháng đến cuối tháng" : "Chấm công: từ ngày 25 đến ngày 24 tháng sau";
+  return `<div class="impm-sum" style="margin-top:10px"><b>Khoảng thời gian nhập</b> <small class="muted">(${lab})</small>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igAuto" onchange="igAutoToggle()"> <b>Tự lấy khoảng ngày theo từng sheet trong file</b></label>
+    <div class="ckmeta" id="igRangeBox" style="margin-top:8px;display:grid"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
+    <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igOverwrite"> <b>Ghi đè kỳ đã có</b> <small class="muted">(dùng khi sửa lại ký hiệu của kỳ đã nhập)</small></label></div>`;
+}
+
+/* ===== Phân tích ảnh điện năng điều hoà: chọn nhiều ảnh, xem trước, xác nhận rồi ghi ===== */
+const PP_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+function ppParse(text){
+  const raw = String(text || "").replace(/\r/g, "");
+  const lines = raw.split("\n").map(l => l.replace(/\s+/g, " ").trim()).flatMap(l => l.split(/(?=F[1Il|]\s*-\s*[1Il|]\s*-)/)).map(l => l.trim()).filter(Boolean);
+  const all = lines.join("\n");
+  const kh = /\bK\s*[-:.]?\s*(\d+(?:[.,]\d+)*)/i.exec(all);
+  const fr = /From\D{0,6}(\d{4})\D{0,6}(\d{1,2})\D{0,6}(\d{1,2})/i.exec(all);
+  const seen = new Map();
+  for (const L of lines) {
+    if (seen.size > 0 && /hourly|^date\b|^time\b|ppd|note:/i.test(L)) break;
+    // Mã thiết bị F1-1-xxx, chấp nhận OCR đọc nhầm chữ l/I/| thay cho số 1
+    const m = /F[1Il|]\s*-\s*[1Il|]\s*-\s*(\d{2,4})(.*)$/i.exec(L);
+    if (!m) continue;
+    const code = ("F1-1-" + m[1]).toUpperCase();
+    if (seen.has(code)) continue;
+    const nums = ((m[2] || "").replace(/,/g, ".").match(/\d+(?:\.\d+)?/g) || []);
+    if (nums.length < 2) continue;
+    seen.set(code, parseFloat(nums[nums.length - 1]));
+  }
+  const devices = [...seen.entries()].map(([code, kwh]) => ({code, kwh}));
+  const total = Math.round(devices.reduce((x, d) => x + d.kwh, 0) * 1000) / 1000;
+  return {
+    kh: kh ? kh[1].replace(",", ".") : "",
+    year: fr ? +fr[1] : 0, month: fr ? +fr[2] : 0,
+    devices, total,
+    raw: all.slice(0, 220)
+  };
+}
+function ppMatchKhoang(num){
+  if (!num) return "";
+  const esc2 = num.replace(/\./g, "\\.");
+  const re = new RegExp("(^|[^0-9.])" + esc2 + "($|[^0-9.])");
+  return (DB.DH_DM || []).find(n => re.test(String(n))) || "";
+}
+function ppMount(){
+  const box = document.getElementById("dnnew");
+  if (!box || document.getElementById("ppCard")) return;
+  box.insertAdjacentHTML("afterbegin", mrCardHtml() + `<div class="dcard" id="ppCard" style="margin-bottom:14px"><h3>Phân tích ảnh điện năng điều hoà</h3>
+    <p class="note" style="margin:0 0 10px">Chọn nhiều ảnh (mỗi ảnh là một khoang và một kỳ). App đọc ảnh và xem trước; bạn kiểm tra rồi mới ghi. Tháng ghi vào là tháng bắt đầu kỳ.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost" style="cursor:pointer">Chọn ảnh (nhiều ảnh)<input type="file" accept="image/*" multiple style="display:none" onchange="ppPick(this)"></label>
+      <button class="btn primary" onclick="ppRun()">Phân tích ảnh</button></div>
+    <div id="ppList" class="muted" style="margin-top:8px"></div>
+    <div id="ppTable" style="margin-top:8px"></div>
+    <div id="ppActions" style="display:none;margin-top:10px"><button class="btn primary" onclick="ppWrite()">Ghi các dòng đã chọn</button></div></div>`);
+}
+function ppPick(input){
+  window.__ppFiles = Array.from(input.files || []);
+  input.value = "";
+  document.getElementById("ppList").textContent = window.__ppFiles.length ? `Đã chọn ${window.__ppFiles.length} ảnh: ` + window.__ppFiles.map(f => f.name).join(", ") : "";
+}
+async function ppRun(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được phân tích ảnh điện năng."); return; }
+  const files = window.__ppFiles || [];
+  if (!files.length) { showWarn("Chọn ít nhất một ảnh."); return; }
+  try { await loadScriptOnce(PP_CDN); } catch (e) { showWarn("Không tải được bộ đọc chữ. Kiểm tra mạng rồi thử lại."); return; }
+  if (typeof Tesseract === "undefined") { showWarn("Bộ đọc chữ chưa sẵn sàng. Thử lại sau vài giây."); return; }
+  if (!window.__ppWorker) window.__ppWorker = await Tesseract.createWorker("eng");
+  const items = [];
+  for (let i = 0; i < files.length; i++) {
+    toast(`Đang đọc ảnh ${i + 1}/${files.length}...`);
+    try {
+      const r = await window.__ppWorker.recognize(files[i]);
+      const p = ppParse(r.data.text || "");
+      items.push({file: files[i].name, kh: p.kh, khoang: ppMatchKhoang(p.kh), year: p.year, month: p.month, devices: p.devices, total: p.total, raw: p.raw, ok: !!(p.kh && p.year && p.month && p.devices.length)});
+    } catch (e) { items.push({file: files[i].name, kh: "", khoang: "", year: 0, month: 0, devices: [], total: 0, ok: false, err: String(e.message || e)}); }
+  }
+  window.__ppItems = items;
+  ppShow();
+}
+function ppShow(){
+  const items = window.__ppItems || [];
+  const keys = {};
+  items.forEach((it, i) => { if (it.ok && it.khoang) { const k = it.khoang + "|" + it.year + "|" + it.month; keys[k] = (keys[k] || 0) + 1; } });
+  const rows = items.map((it, i) => {
+    const dup = it.ok && it.khoang && keys[it.khoang + "|" + it.year + "|" + it.month] > 1;
+    const opts = [`<option value="">— chọn khoang —</option>`].concat((DB.DH_DM || []).map(n => `<option value="${esc(n)}" ${n === it.khoang ? "selected" : ""}>${esc(n)}</option>`)).join("");
+    const status = !it.ok ? `<span style="color:#B42318">Không đọc đủ: ${esc(it.err || "thiếu khoang, kỳ hoặc thiết bị")}</span><br><small class="muted">App đọc được: ${esc(it.raw || "(không có chữ)")}</small>` : (dup ? '<span style="color:#B45309">Trùng trong lô, chỉ chọn một</span>' : '<span style="color:#136B3D">Sẵn sàng</span>');
+    return `<tr>
+      <td><input type="checkbox" data-i="${i}" ${it.ok && !dup ? "checked" : ""}></td>
+      <td style="text-align:left;font-size:12px">${esc(it.file)}</td>
+      <td><select class="in" data-kh="${i}" style="min-width:150px">${opts}</select></td>
+      <td><input class="in" type="number" data-y="${i}" value="${it.year || ""}" style="width:80px"></td>
+      <td><input class="in" type="number" min="1" max="12" data-m="${i}" value="${it.month || ""}" style="width:64px"></td>
+      <td>${it.devices.length}</td>
+      <td><input class="in" type="number" step="0.001" data-t="${i}" value="${it.total || ""}" style="width:110px"></td>
+      <td style="text-align:left">${status}</td></tr>`;
+  }).join("");
+  document.getElementById("ppTable").innerHTML = items.length ? `<div style="overflow-x:auto"><table class="btt"><thead><tr><th>Chọn</th><th>Ảnh</th><th>Khoang</th><th>Năm</th><th>Tháng ghi</th><th>Số thiết bị</th><th>Tổng kWh</th><th>Trạng thái</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted" style="margin-top:6px">Kiểm tra từng dòng (khoang, năm, tháng, tổng kWh). Ghi đè nếu khoang đã có số tháng đó.</p>` : "";
+  document.getElementById("ppActions").style.display = items.length ? "block" : "none";
+}
+function ppWrite(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được ghi điện năng."); return; }
+  const items = window.__ppItems || [];
+  const picks = [];
+  document.querySelectorAll("#ppTable input[type=checkbox]").forEach(c => {
+    if (!c.checked) return;
+    const i = +c.dataset.i;
+    const kh = document.querySelector(`[data-kh="${i}"]`).value;
+    const y = +document.querySelector(`[data-y="${i}"]`).value;
+    const m = +document.querySelector(`[data-m="${i}"]`).value;
+    const t = parseFloat(document.querySelector(`[data-t="${i}"]`).value);
+    picks.push({i, kh, y, m, t, file: items[i] ? items[i].file : ""});
+  });
+  if (!picks.length) { showWarn("Chưa chọn dòng nào để ghi."); return; }
+  const bad = picks.find(p => !p.kh || !p.y || !(p.m >= 1 && p.m <= 12) || isNaN(p.t));
+  if (bad) { showWarn(`Dòng "${bad.file}" còn thiếu khoang, năm, tháng hoặc tổng kWh.`); return; }
+  const lines = picks.map(p => `${p.kh} · tháng ${p.m}/${p.y} · ${p.t} kWh`).join("\n");
+  if (!confirm(`Ghi ${picks.length} dòng vào Điều hoà theo khoang (ghi đè nếu đã có):\n${lines}`)) return;
+  DB.DH_KHOANG = DB.DH_KHOANG || [];
+  picks.forEach(p => {
+    let r0 = DB.DH_KHOANG.find(x => String(x[0]) === String(p.y) && igN(x[1]) === igN(p.kh));
+    if (!r0) { r0 = [String(p.y), p.kh, ...Array(12).fill("")]; DB.DH_KHOANG.push(r0); }
+    r0[p.m + 1] = p.t;
+  });
+  window.__ppItems = null;
+  render(); toast(`Đã ghi ${picks.length} khoang điện năng điều hoà`);
+}
+
+/* ===== Chụp / chọn nhiều ảnh: chỉ số đồng hồ điện (xác nhận từng dòng, danh sách để kiểm tra) ===== */
+const MR = {rows: null};
+function mrPrev(meterId, ky){
+  const list = (DB.DN_CS || []).filter(r => r[1] === meterId && String(r[0]) < String(ky)).sort((a, b) => String(a[0]) < String(b[0]) ? 1 : -1);
+  return list.length ? dnN(list[0][6]) : null;
+}
+function mrCardHtml(){
+  return `<div class="dcard" id="mrCard" style="margin-bottom:14px"><h3>Chụp chỉ số đồng hồ điện</h3>
+    <p class="note" style="margin:0 0 10px">Chụp hoặc chọn nhiều ảnh đồng hồ. App đọc chỉ số, bạn kiểm tra danh sách, sửa tay dòng nào sai rồi mới ghi.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn primary" style="cursor:pointer">Chụp ảnh đồng hồ<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="mrPick(this)"></label>
+      <label class="btn ghost" style="cursor:pointer">Chọn nhiều ảnh<input type="file" accept="image/*" multiple style="display:none" onchange="mrPick(this)"></label>
+      <button class="btn ghost" onclick="mrRun()">Đọc chỉ số</button>
+    </div>
+    <div id="mrList" class="muted" style="margin-top:8px"></div>
+    <div id="mrTable" style="margin-top:8px"></div>
+    <div id="mrActions" style="display:none;margin-top:10px"><button class="btn primary" onclick="mrWrite()">Ghi các dòng đã chọn</button></div></div>`;
+}
+function mrPick(input){
+  window.__mrFiles = (window.__mrFiles || []).concat(Array.from(input.files || []));
+  input.value = "";
+  document.getElementById("mrList").textContent = `Đã có ${window.__mrFiles.length} ảnh: ` + window.__mrFiles.map(f => f.name).join(", ");
+}
+function mrReadNumber(text){
+  const groups = String(text || "").replace(/\r/g, " ").match(/\d+(?:[.,]\d+)?/g) || [];
+  const cand = groups.filter(g => g.replace(/\D/g, "").length >= 4);
+  const pick = (cand.length ? cand.sort((a, b) => b.replace(/\D/g, "").length - a.replace(/\D/g, "").length)[0] : (groups[0] || ""));
+  return pick ? parseFloat(pick.replace(",", ".")) : NaN;
+}
+async function mrRun(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được đọc chỉ số."); return; }
+  const files = window.__mrFiles || [];
+  if (!files.length) { showWarn("Chụp hoặc chọn ít nhất một ảnh."); return; }
+  try { await loadScriptOnce(PP_CDN); } catch (e) { showWarn("Không tải được bộ đọc chữ. Kiểm tra mạng rồi thử lại."); return; }
+  if (typeof Tesseract === "undefined") { showWarn("Bộ đọc chữ chưa sẵn sàng. Thử lại sau vài giây."); return; }
+  if (!window.__ppWorker) window.__ppWorker = await Tesseract.createWorker("eng");
+  const rows = [];
+  for (let i = 0; i < files.length; i++) {
+    toast(`Đọc ảnh ${i + 1}/${files.length}...`);
+    try {
+      const r = await window.__ppWorker.recognize(files[i]);
+      const val = mrReadNumber(r.data.text || "");
+      rows.push({file: files[i].name, meter: "", reading: isNaN(val) ? "" : val, raw: String(r.data.text || "").replace(/\s+/g, " ").trim().slice(0, 120)});
+    } catch (e) { rows.push({file: files[i].name, meter: "", reading: "", raw: String(e.message || e)}); }
+  }
+  MR.rows = rows;
+  mrShow();
+}
+function mrShow(){
+  const rows = MR.rows || [];
+  const meters = DB.DN_DH || [];
+  const body = rows.map((it, i) => {
+    const opts = [`<option value="">— chọn đồng hồ —</option>`].concat(meters.map(m => `<option value="${esc(m[0])}" ${m[0] === it.meter ? "selected" : ""}>${esc(m[1])} ${esc(m[2] || "")}</option>`)).join("");
+    const old = it.meter ? mrPrev(it.meter, dn.ky) : null;
+    const used = (old !== null && it.reading !== "" && !isNaN(it.reading)) ? Math.round((it.reading - old) * 1000) / 1000 : null;
+    let st = "", cls = "";
+    if (!it.meter) { st = "Chọn đồng hồ"; cls = "warn"; }
+    else if (it.reading === "" || isNaN(it.reading)) { st = "Không đọc được số, nhập tay"; cls = "bad"; }
+    else if (old !== null && it.reading < old) { st = "Nhỏ hơn chỉ số cũ, không ghi"; cls = "bad"; }
+    else if (old === null) { st = "Chưa có chỉ số kỳ trước"; cls = "warn"; }
+    else { st = "Đạt"; cls = "ok"; }
+    const ok = cls === "ok";
+    return `<tr class="mr-${cls}">
+      <td><input type="checkbox" data-i="${i}" ${ok ? "checked" : ""}></td>
+      <td style="text-align:left;font-size:12px">${esc(it.file)}<br><small class="muted">${esc(it.raw || "")}</small></td>
+      <td><select class="in" data-m="${i}" onchange="mrSet(${i})" style="min-width:150px">${opts}</select></td>
+      <td><input class="in" type="number" step="0.001" data-r="${i}" value="${it.reading === "" || isNaN(it.reading) ? "" : it.reading}" oninput="mrSet(${i})" style="width:120px"></td>
+      <td>${old === null ? "—" : old}</td>
+      <td>${used === null ? "—" : used}</td>
+      <td style="text-align:left">${esc(st)}</td></tr>`;
+  }).join("");
+  document.getElementById("mrTable").innerHTML = rows.length ? `<div style="overflow-x:auto"><table class="btt"><thead><tr><th>Ghi</th><th>Ảnh</th><th>Đồng hồ</th><th>Chỉ số đọc</th><th>Chỉ số cũ</th><th>Tiêu thụ</th><th>Trạng thái</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="muted" style="margin-top:6px">Sửa tay ô nào sai. Chỉ dòng có trạng thái Đạt mới được chọn sẵn; dòng nhỏ hơn chỉ số cũ không được ghi.</p>` : "";
+  document.getElementById("mrActions").style.display = rows.length ? "block" : "none";
+}
+function mrSet(i){
+  const rows = MR.rows || [];
+  const m = document.querySelector(`[data-m="${i}"]`), r = document.querySelector(`[data-r="${i}"]`);
+  if (m) rows[i].meter = m.value;
+  if (r) rows[i].reading = r.value === "" ? "" : parseFloat(r.value);
+  mrShow();
+}
+function mrWrite(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được ghi chỉ số."); return; }
+  const rows = MR.rows || [];
+  const picks = [];
+  document.querySelectorAll("#mrTable input[type=checkbox]").forEach(c => { if (c.checked) picks.push(rows[+c.dataset.i]); });
+  if (!picks.length) { showWarn("Chưa chọn dòng nào để ghi."); return; }
+  const bad = picks.find(p => !p.meter || p.reading === "" || isNaN(p.reading) || (mrPrev(p.meter, dn.ky) !== null && p.reading < mrPrev(p.meter, dn.ky)));
+  if (bad) { showWarn(`Dòng "${bad.file}" còn lỗi (chưa chọn đồng hồ, chưa có số, hoặc nhỏ hơn chỉ số cũ).`); return; }
+  const lines = picks.map(p => { const m = (DB.DN_DH || []).find(x => x[0] === p.meter); return `${m ? m[1] + " " + (m[2] || "") : p.meter}: ${p.reading}`; }).join("\n");
+  if (!confirm(`Ghi chỉ số kỳ ${dn.ky} cho ${picks.length} đồng hồ:\n${lines}\n(ghi đè nếu đã có)`)) return;
+  DB.DN_CS = DB.DN_CS || [];
+  const ngay = vnNow().toLocaleDateString("vi-VN");
+  picks.forEach(p => {
+    const old = mrPrev(p.meter, dn.ky);
+    const i0 = DB.DN_CS.findIndex(r => r[0] === dn.ky && r[1] === p.meter);
+    if (i0 >= 0) { DB.DN_CS[i0][6] = p.reading; if (DB.DN_CS[i0][3] === "" || DB.DN_CS[i0][3] == null) DB.DN_CS[i0][3] = old == null ? "" : old; if (!DB.DN_CS[i0][9]) DB.DN_CS[i0][9] = 1; DB.DN_CS[i0][10] = user.name; }
+    else DB.DN_CS.push([dn.ky, p.meter, ngay, old == null ? "" : old, "", "", p.reading, "", "", 1, user.name]);
+  });
+  MR.rows = null; window.__mrFiles = [];
+  document.getElementById("mrTable").innerHTML = ""; document.getElementById("mrActions").style.display = "none";
+  render(); toast(`Đã ghi chỉ số ${picks.length} đồng hồ`);
+}
+
+/* ===== Ảnh đồng hồ tổng theo ngày: khung cắt cố định, ngày lấy từ ảnh, điền vào form để kiểm tra rồi ghi ===== */
+const TG = {q: [], i: 0};
+function tgCrop(){
+  try { return JSON.parse(localStorage.getItem("massda-crop-tong") || "null") || {x: 0, y: 0, w: 100, h: 100}; } catch (e) { return {x: 0, y: 0, w: 100, h: 100}; }
+}
+function tgMountCard(){
+  const box = document.getElementById("dnnew");
+  if (!box || document.getElementById("tgCard")) return;
+  box.insertAdjacentHTML("afterbegin", `<div class="dcard" id="tgCard" style="margin-bottom:14px"><h3>Ảnh đồng hồ tổng (theo ngày)</h3>
+    <p class="note" style="margin:0 0 10px">Chụp hoặc chọn nhiều ảnh, mỗi ảnh là một ngày. App cắt vùng số theo khung đã cài, điền T1, T2, T3 và nước vào form dưới. Bạn kiểm tra rồi bấm Ghi.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn primary" style="cursor:pointer">Chụp ảnh<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="tgPick(this)"></label>
+      <label class="btn ghost" style="cursor:pointer">Chọn nhiều ảnh<input type="file" accept="image/*" multiple style="display:none" onchange="tgPick(this)"></label>
+      <button class="btn ghost" onclick="tgNext()">Đọc ảnh tiếp theo</button>
+      <button class="btn ghost" onclick="tgSetCrop()">Cài khung cắt số</button></div>
+    <div id="tgInfo" class="muted" style="margin-top:8px"></div></div>`);
+}
+function tgPick(input){
+  TG.q = TG.q.concat(Array.from(input.files || [])); TG.i = 0; input.value = "";
+  document.getElementById("tgInfo").textContent = `Hàng đợi: ${TG.q.length} ảnh. Bấm "Đọc ảnh tiếp theo".`;
+}
+function tgCropBlob(file, c){
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const sx = img.width * c.x / 100, sy = img.height * c.y / 100, sw = img.width * c.w / 100, sh = img.height * c.h / 100;
+      const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(sw)); cv.height = Math.max(1, Math.round(sh));
+      cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      cv.toBlob(b => b ? ok(b) : bad(new Error("Không cắt được ảnh.")), "image/png");
+    };
+    img.onerror = () => bad(new Error("Không mở được ảnh."));
+    img.src = url;
+  });
+}
+function tgNumbers(text){
+  return String(text || "").replace(/\r/g, " ").match(/\d+(?:[.,]\d+)?/g) || [];
+}
+async function tgNext(){
+  if (!dnCanEnter()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được nhập chỉ số."); return; }
+  if (TG.i >= TG.q.length) { showWarn("Đã đọc hết ảnh trong hàng đợi. Chọn ảnh mới để tiếp tục."); return; }
+  const f = TG.q[TG.i];
+  try { await loadScriptOnce(PP_CDN); } catch (e) { showWarn("Không tải được bộ đọc chữ. Kiểm tra mạng rồi thử lại."); return; }
+  if (typeof Tesseract === "undefined") { showWarn("Bộ đọc chữ chưa sẵn sàng. Thử lại sau vài giây."); return; }
+  if (!window.__ppWorker) window.__ppWorker = await Tesseract.createWorker("eng");
+  toast(`Đang đọc ảnh ${TG.i + 1}/${TG.q.length}...`);
+  try {
+    const blob = await tgCropBlob(f, tgCrop());
+    const r = await window.__ppWorker.recognize(blob);
+    const nums = tgNumbers(r.data.text);
+    const d = new Date(f.lastModified || Date.now());
+    const pad = n => String(n).padStart(2, "0");
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    document.getElementById("tgDate").value = iso;
+    const ids = ["tg1", "tg2", "tg3", "tgn"];
+    ids.forEach((id, k) => { const el = document.getElementById(id); if (el) el.value = nums[k] ? nums[k].replace(",", ".") : ""; });
+    TG.i++;
+    document.getElementById("tgInfo").innerHTML = `Ảnh ${TG.i}/${TG.q.length}: <b>${esc(f.name)}</b> · ngày ${iso} · đọc được ${nums.length} số. <span style="color:#B45309">Kiểm tra form bên dưới rồi bấm Ghi. Nếu số sai, sửa tay.</span>`;
+    const form = document.getElementById("tg1"); if (form) form.scrollIntoView({behavior: "smooth", block: "center"});
+  } catch (e) { showWarn("Không đọc được ảnh: " + (e.message || e)); }
+}
+function tgSetCrop(){
+  if (!dnCanEnter()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được cài khung cắt."); return; }
+  const c = tgCrop();
+  uiModal("Cài khung cắt số đồng hồ tổng", `<p class="note">Nhập phần trăm của vùng chứa số trên ảnh (0 đến 100). Xem khung trước khi lưu.</p>
+    <div class="ckmeta"><label>Trái (x %)<input class="in" type="number" id="cx" value="${c.x}" min="0" max="100"></label><label>Trên (y %)<input class="in" type="number" id="cy" value="${c.y}" min="0" max="100"></label>
+    <label>Rộng (w %)<input class="in" type="number" id="cw" value="${c.w}" min="1" max="100"></label><label>Cao (h %)<input class="in" type="number" id="ch" value="${c.h}" min="1" max="100"></label></div>
+    <div style="margin-top:10px"><input type="file" accept="image/*" id="cfile" onchange="tgPreviewCrop(this)"></div>
+    <div id="cprev" style="margin-top:8px;position:relative;display:inline-block"></div>`, () => {
+    const v = ["cx", "cy", "cw", "ch"].map(id => parseFloat(document.getElementById(id).value));
+    if (v.some(isNaN) || v[2] <= 0 || v[3] <= 0 || v[0] + v[2] > 100 || v[1] + v[3] > 100) { showWarn("Khung nằm ngoài ảnh hoặc chưa đủ số."); return; }
+    localStorage.setItem("massda-crop-tong", JSON.stringify({x: v[0], y: v[1], w: v[2], h: v[3]}));
+    uiClose(true); toast("Đã lưu khung cắt số đồng hồ tổng");
+  });
+}
+function tgPreviewCrop(input){
+  const f = input.files && input.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const box = document.getElementById("cprev");
+    const sel = () => ({x: +document.getElementById("cx").value, y: +document.getElementById("cy").value, w: +document.getElementById("cw").value, h: +document.getElementById("ch").value});
+    box.innerHTML = `<img src="${url}" style="max-width:100%;display:block"><div id="crect" style="position:absolute;border:3px solid #14A8B2;background:rgba(20,168,178,.15)"></div>`;
+    const draw = () => { const c = sel(); const r = document.getElementById("crect"); if (!r) return; r.style.left = c.x + "%"; r.style.top = c.y + "%"; r.style.width = c.w + "%"; r.style.height = c.h + "%"; };
+    ["cx", "cy", "cw", "ch"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+    draw();
+  };
+  img.src = url;
 }
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
@@ -3548,7 +3911,7 @@ function render(){
     document.getElementById("title").innerHTML = tIcon("DIEN_NUOC") + "Điện nước";
     document.getElementById("sub").textContent = "Chỉ số, đơn giá và tiền điện nước theo kỳ tháng";
     document.getElementById("title").innerHTML = tIcon(String(cur).indexOf("DN_") === 0 ? cur : "DIEN_NUOC") + (LABEL[cur] || "Điện nước");
-    renderNav(); renderDN(); dnApplyView();
+    renderNav(); renderDN(); dnApplyView(); if (cur === "DN_DH") ppMount(); if (cur === "DN_NGAY") tgMountCard();
     return;
   }
   if (cur === "KE_PM") {
