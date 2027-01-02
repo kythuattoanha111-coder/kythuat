@@ -2699,6 +2699,118 @@ function igRangeHtml(){
     <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igOverwrite"> <b>Ghi đè kỳ đã có</b> <small class="muted">(dùng khi sửa lại ký hiệu của kỳ đã nhập)</small></label></div>`;
 }
+
+/* ===== Phân tích ảnh điện năng điều hoà: chọn nhiều ảnh, xem trước, xác nhận rồi ghi ===== */
+const PP_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+function ppParse(text){
+  const cut = String(text || "").replace(/\r/g, "").split(/PPD\s*Hourly|Hourly\s*Data/i)[0];
+  const kh = /\bK\s*([0-9]+(?:\.[0-9]+)*)/i.exec(cut);
+  const fr = /From\D{0,6}(\d{4})\D{0,6}(\d{1,2})\D{0,6}(\d{1,2})/i.exec(cut);
+  const devices = [];
+  cut.split("\n").forEach(line => {
+    if (!/F\d-\d-\d+/i.test(line)) return;
+    const nums = line.match(/\d+(?:[.,]\d+)?/g) || [];
+    if (nums.length < 2) return;
+    const p = parseFloat(String(nums[nums.length - 1]).replace(",", "."));
+    if (!isNaN(p)) devices.push({code: (/F\d-\d-\d+/i.exec(line) || [""])[0].toUpperCase(), kwh: p});
+  });
+  const total = Math.round(devices.reduce((a, d) => a + d.kwh, 0) * 1000) / 1000;
+  return {
+    kh: kh ? kh[1] : "",
+    year: fr ? +fr[1] : 0, month: fr ? +fr[2] : 0,
+    devices, total
+  };
+}
+function ppMatchKhoang(num){
+  if (!num) return "";
+  const esc2 = num.replace(/\./g, "\\.");
+  const re = new RegExp("(^|[^0-9.])" + esc2 + "($|[^0-9.])");
+  return (DB.DH_DM || []).find(n => re.test(String(n))) || "";
+}
+function ppMount(){
+  const box = document.getElementById("dnnew");
+  if (!box || document.getElementById("ppCard")) return;
+  box.insertAdjacentHTML("afterbegin", `<div class="dcard" id="ppCard" style="margin-bottom:14px"><h3>Phân tích ảnh điện năng điều hoà</h3>
+    <p class="note" style="margin:0 0 10px">Chọn nhiều ảnh (mỗi ảnh là một khoang và một kỳ). App đọc ảnh và xem trước; bạn kiểm tra rồi mới ghi. Tháng ghi vào là tháng bắt đầu kỳ.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost" style="cursor:pointer">Chọn ảnh (nhiều ảnh)<input type="file" accept="image/*" multiple style="display:none" onchange="ppPick(this)"></label>
+      <button class="btn primary" onclick="ppRun()">Phân tích ảnh</button></div>
+    <div id="ppList" class="muted" style="margin-top:8px"></div>
+    <div id="ppTable" style="margin-top:8px"></div>
+    <div id="ppActions" style="display:none;margin-top:10px"><button class="btn primary" onclick="ppWrite()">Ghi các dòng đã chọn</button></div></div>`);
+}
+function ppPick(input){
+  window.__ppFiles = Array.from(input.files || []);
+  input.value = "";
+  document.getElementById("ppList").textContent = window.__ppFiles.length ? `Đã chọn ${window.__ppFiles.length} ảnh: ` + window.__ppFiles.map(f => f.name).join(", ") : "";
+}
+async function ppRun(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được phân tích ảnh điện năng."); return; }
+  const files = window.__ppFiles || [];
+  if (!files.length) { showWarn("Chọn ít nhất một ảnh."); return; }
+  try { await loadScriptOnce(PP_CDN); } catch (e) { showWarn("Không tải được bộ đọc chữ. Kiểm tra mạng rồi thử lại."); return; }
+  if (typeof Tesseract === "undefined") { showWarn("Bộ đọc chữ chưa sẵn sàng. Thử lại sau vài giây."); return; }
+  if (!window.__ppWorker) window.__ppWorker = await Tesseract.createWorker("eng");
+  const items = [];
+  for (let i = 0; i < files.length; i++) {
+    toast(`Đang đọc ảnh ${i + 1}/${files.length}...`);
+    try {
+      const r = await window.__ppWorker.recognize(files[i]);
+      const p = ppParse(r.data.text || "");
+      items.push({file: files[i].name, kh: p.kh, khoang: ppMatchKhoang(p.kh), year: p.year, month: p.month, devices: p.devices, total: p.total, ok: !!(p.kh && p.year && p.month && p.devices.length)});
+    } catch (e) { items.push({file: files[i].name, kh: "", khoang: "", year: 0, month: 0, devices: [], total: 0, ok: false, err: String(e.message || e)}); }
+  }
+  window.__ppItems = items;
+  ppShow();
+}
+function ppShow(){
+  const items = window.__ppItems || [];
+  const keys = {};
+  items.forEach((it, i) => { if (it.ok && it.khoang) { const k = it.khoang + "|" + it.year + "|" + it.month; keys[k] = (keys[k] || 0) + 1; } });
+  const rows = items.map((it, i) => {
+    const dup = it.ok && it.khoang && keys[it.khoang + "|" + it.year + "|" + it.month] > 1;
+    const opts = [`<option value="">— chọn khoang —</option>`].concat((DB.DH_DM || []).map(n => `<option value="${esc(n)}" ${n === it.khoang ? "selected" : ""}>${esc(n)}</option>`)).join("");
+    const status = !it.ok ? `<span style="color:#B42318">Không đọc đủ: ${esc(it.err || "thiếu khoang, kỳ hoặc thiết bị")}</span>` : (dup ? '<span style="color:#B45309">Trùng trong lô, chỉ chọn một</span>' : '<span style="color:#136B3D">Sẵn sàng</span>');
+    return `<tr>
+      <td><input type="checkbox" data-i="${i}" ${it.ok && !dup ? "checked" : ""}></td>
+      <td style="text-align:left;font-size:12px">${esc(it.file)}</td>
+      <td><select class="in" data-kh="${i}" style="min-width:150px">${opts}</select></td>
+      <td><input class="in" type="number" data-y="${i}" value="${it.year || ""}" style="width:80px"></td>
+      <td><input class="in" type="number" min="1" max="12" data-m="${i}" value="${it.month || ""}" style="width:64px"></td>
+      <td>${it.devices.length}</td>
+      <td><input class="in" type="number" step="0.001" data-t="${i}" value="${it.total || ""}" style="width:110px"></td>
+      <td style="text-align:left">${status}</td></tr>`;
+  }).join("");
+  document.getElementById("ppTable").innerHTML = items.length ? `<div style="overflow-x:auto"><table class="btt"><thead><tr><th>Chọn</th><th>Ảnh</th><th>Khoang</th><th>Năm</th><th>Tháng ghi</th><th>Số thiết bị</th><th>Tổng kWh</th><th>Trạng thái</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted" style="margin-top:6px">Kiểm tra từng dòng (khoang, năm, tháng, tổng kWh). Ghi đè nếu khoang đã có số tháng đó.</p>` : "";
+  document.getElementById("ppActions").style.display = items.length ? "block" : "none";
+}
+function ppWrite(){
+  if (!dnBillCan()) { showWarn("Chỉ quản trị và giám sát kỹ thuật được ghi điện năng."); return; }
+  const items = window.__ppItems || [];
+  const picks = [];
+  document.querySelectorAll("#ppTable input[type=checkbox]").forEach(c => {
+    if (!c.checked) return;
+    const i = +c.dataset.i;
+    const kh = document.querySelector(`[data-kh="${i}"]`).value;
+    const y = +document.querySelector(`[data-y="${i}"]`).value;
+    const m = +document.querySelector(`[data-m="${i}"]`).value;
+    const t = parseFloat(document.querySelector(`[data-t="${i}"]`).value);
+    picks.push({i, kh, y, m, t, file: items[i] ? items[i].file : ""});
+  });
+  if (!picks.length) { showWarn("Chưa chọn dòng nào để ghi."); return; }
+  const bad = picks.find(p => !p.kh || !p.y || !(p.m >= 1 && p.m <= 12) || isNaN(p.t));
+  if (bad) { showWarn(`Dòng "${bad.file}" còn thiếu khoang, năm, tháng hoặc tổng kWh.`); return; }
+  const lines = picks.map(p => `${p.kh} · tháng ${p.m}/${p.y} · ${p.t} kWh`).join("\n");
+  if (!confirm(`Ghi ${picks.length} dòng vào Điều hoà theo khoang (ghi đè nếu đã có):\n${lines}`)) return;
+  DB.DH_KHOANG = DB.DH_KHOANG || [];
+  picks.forEach(p => {
+    let r0 = DB.DH_KHOANG.find(x => String(x[0]) === String(p.y) && igN(x[1]) === igN(p.kh));
+    if (!r0) { r0 = [String(p.y), p.kh, ...Array(12).fill("")]; DB.DH_KHOANG.push(r0); }
+    r0[p.m + 1] = p.t;
+  });
+  window.__ppItems = null;
+  render(); toast(`Đã ghi ${picks.length} khoang điện năng điều hoà`);
+}
 function mbToggle(){ const p = document.getElementById("mbPanel"); if (p) p.hidden = !p.hidden; }
 function renderMenuBox(){
   bnRender();
@@ -3594,7 +3706,7 @@ function render(){
     document.getElementById("title").innerHTML = tIcon("DIEN_NUOC") + "Điện nước";
     document.getElementById("sub").textContent = "Chỉ số, đơn giá và tiền điện nước theo kỳ tháng";
     document.getElementById("title").innerHTML = tIcon(String(cur).indexOf("DN_") === 0 ? cur : "DIEN_NUOC") + (LABEL[cur] || "Điện nước");
-    renderNav(); renderDN(); dnApplyView();
+    renderNav(); renderDN(); dnApplyView(); if (cur === "DN_DH") ppMount();
     return;
   }
   if (cur === "KE_PM") {
