@@ -2608,7 +2608,7 @@ function igGridPreview(target){
     if (auto) rg = igGridDefaultRange(target, [sh]) || rg;
     const inR = p0.recs.filter(rc => rc[0] >= rg.from && rc[0] <= rg.to);
     outside += p0.recs.length - inR.length;
-    const groups = igGridGroup(inR, target);
+    const groups = igGridGroup(inR.map(rec => ({rec})), target);
     let ok = 0, sDup = 0;
     groups.forEach(g => {
       const key = g.from + "|" + igN(g.name);
