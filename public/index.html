@@ -1063,7 +1063,7 @@ function voiceInit(){
   voiceUpdateBtn();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", voiceInit); else voiceInit();
-const APP_VERSION = "v3.6";
+const APP_VERSION = "v3.7";
 const BK_CFG_KEYS = ["massda-gd", "massda-btbd-mo", "massda-btbd-full", "massda-sb"];
 const bk = {checked: false, pending: null, step: null, msg: ""};
 function bkAutoSnapshot(){
@@ -2741,7 +2741,7 @@ function ppMatchKhoang(num){
 function ppMount(){
   const box = document.getElementById("dnnew");
   if (!box || document.getElementById("ppCard")) return;
-  box.insertAdjacentHTML("afterbegin", mrCardHtml() + `<div class="dcard" id="ppCard" style="margin-bottom:14px"><h3>Phân tích ảnh điện năng điều hoà</h3>
+  box.insertAdjacentHTML("afterbegin", `<div class="dcard" id="ppCard" style="margin-bottom:14px"><h3>Phân tích ảnh điện năng điều hoà</h3>
     <p class="note" style="margin:0 0 10px">Chọn nhiều ảnh (mỗi ảnh là một khoang và một kỳ). App đọc ảnh và xem trước; bạn kiểm tra rồi mới ghi. Tháng ghi vào là tháng bắt đầu kỳ.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost" style="cursor:pointer">Chọn ảnh (nhiều ảnh)<input type="file" accept="image/*" multiple style="display:none" onchange="ppPick(this)"></label>
       <button class="btn primary" onclick="ppRun()">Phân tích ảnh</button></div>
@@ -3911,7 +3911,7 @@ function render(){
     document.getElementById("title").innerHTML = tIcon("DIEN_NUOC") + "Điện nước";
     document.getElementById("sub").textContent = "Chỉ số, đơn giá và tiền điện nước theo kỳ tháng";
     document.getElementById("title").innerHTML = tIcon(String(cur).indexOf("DN_") === 0 ? cur : "DIEN_NUOC") + (LABEL[cur] || "Điện nước");
-    renderNav(); renderDN(); dnApplyView(); if (cur === "DN_DH") ppMount(); if (cur === "DN_NGAY") tgMountCard();
+    renderNav(); renderDN(); dnApplyView(); if (cur === "DN_NGAY") tgMountCard(); if (cur === "DN_DH") ppMount();
     return;
   }
   if (cur === "KE_PM") {
