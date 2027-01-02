@@ -2703,18 +2703,24 @@ function igRangeHtml(){
 /* ===== Phân tích ảnh điện năng điều hoà: chọn nhiều ảnh, xem trước, xác nhận rồi ghi ===== */
 const PP_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
 function ppParse(text){
-  const cut = String(text || "").replace(/\r/g, "").split(/PPD\s*Hourly|Hourly\s*Data/i)[0];
-  const kh = /\bK\s*([0-9]+(?:\.[0-9]+)*)/i.exec(cut);
-  const fr = /From\D{0,6}(\d{4})\D{0,6}(\d{1,2})\D{0,6}(\d{1,2})/i.exec(cut);
-  const devices = [];
-  cut.split("\n").forEach(line => {
-    if (!/F\d-\d-\d+/i.test(line)) return;
-    const nums = line.match(/\d+(?:[.,]\d+)?/g) || [];
-    if (nums.length < 2) return;
-    const p = parseFloat(String(nums[nums.length - 1]).replace(",", "."));
-    if (!isNaN(p)) devices.push({code: (/F\d-\d-\d+/i.exec(line) || [""])[0].toUpperCase(), kwh: p});
-  });
-  const total = Math.round(devices.reduce((a, d) => a + d.kwh, 0) * 1000) / 1000;
+  const lines = String(text || "").replace(/\r/g, "").split("\n").map(l => l.trim()).filter(Boolean);
+  const all = lines.join("\n");
+  const kh = /\bK\s*([0-9]+(?:\.[0-9]+)*)/i.exec(all);
+  const fr = /From\D{0,6}(\d{4})\D{0,6}(\d{1,2})\D{0,6}(\d{1,2})/i.exec(all);
+  // Chỉ lấy các dòng thiết bị trong bảng AC (cột Power là số cuối mỗi dòng); dừng khi gặp phần Hourly
+  const seen = new Map();
+  for (const L of lines) {
+    if (seen.size > 0 && /hourly|^date\b|^time\b|ppd|note:/i.test(L)) break;
+    const m = /^(F\d-\d-\d+)\b(.*)$/i.exec(L);
+    if (!m) continue;
+    const code = m[1].toUpperCase();
+    if (seen.has(code)) continue;
+    const nums = (m[2].match(/\d+(?:[.,]\d+)?/g) || []);
+    if (nums.length < 3) continue;
+    seen.set(code, parseFloat(String(nums[nums.length - 1]).replace(",", ".")));
+  }
+  const devices = [...seen.entries()].map(([code, kwh]) => ({code, kwh}));
+  const total = Math.round(devices.reduce((x, d) => x + d.kwh, 0) * 1000) / 1000;
   return {
     kh: kh ? kh[1] : "",
     year: fr ? +fr[1] : 0, month: fr ? +fr[2] : 0,
