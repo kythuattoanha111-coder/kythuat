@@ -2596,13 +2596,17 @@ function igGridPreview(target){
   if (!sel.length) { showWarn("Không tìm thấy bảng lưới (dòng ngày) trong sheet đã chọn."); return null; }
   const existing = new Set((DB[target] || []).map(r => String(r[0]) + "|" + igN(r[1])));
   const recs = [], per = []; let dup = 0;
-  const fromV = (document.getElementById("igFrom") || {value: ""}).value, toV = (document.getElementById("igTo") || {value: ""}).value;
-  if (!fromV || !toV || fromV > toV) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
+  const auto = !!(document.getElementById("igAuto") || {checked: true}).checked;
+  const fromV0 = (document.getElementById("igFrom") || {value: ""}).value, toV0 = (document.getElementById("igTo") || {value: ""}).value;
+  if (!auto && (!fromV0 || !toV0 || fromV0 > toV0)) { showWarn("Chọn khoảng thời gian hợp lệ (Từ ngày nhỏ hơn hoặc bằng Đến ngày)."); return null; }
+  let fromV = fromV0, toV = toV0;
   let outside = 0, replaced = 0;
   const overwrite = !!(document.getElementById("igOverwrite") || {}).checked;
   sel.forEach(sh => {
     const p0 = igGridRecs(sh, target);
-    const inR = p0.recs.filter(rc => rc[0] >= fromV && rc[0] <= toV);
+    let rg = {from: fromV0, to: toV0};
+    if (auto) rg = igGridDefaultRange(target, [sh]) || rg;
+    const inR = p0.recs.filter(rc => rc[0] >= rg.from && rc[0] <= rg.to);
     outside += p0.recs.length - inR.length;
     const groups = igGridGroup(inR, target);
     let ok = 0, sDup = 0;
@@ -2615,9 +2619,15 @@ function igGridPreview(target){
     });
     per.push(`${sh.name}: ${ok} nhân viên-kỳ mới, ${sDup} trùng`);
   });
-  if (outside) per.push(`Bỏ qua ${outside} ô ngoài khoảng ${fromV} → ${toV}`);
+  if (outside) per.push(`Bỏ qua ${outside} ô ngoài khoảng đã xác định cho từng sheet`);
   if (overwrite) per.push(`Ghi đè ${replaced} nhân viên-kỳ đã có`);
-  if (!recs.length) { showWarn("Không có dữ liệu nào trong khoảng thời gian đã chọn."); }
+  if (!recs.length) {
+    const all = []; sel.forEach(sh => { if (sh.grid) Object.values(sh.grid.cols).forEach(d => all.push(d)); });
+    all.sort();
+    const hint = all.length && !auto ? `File có ngày từ ${all[0].split("-").reverse().join("/")} đến ${all[all.length - 1].split("-").reverse().join("/")}, nằm ngoài khoảng bạn chọn (${fromV.split("-").reverse().join("/")} – ${toV.split("-").reverse().join("/")}). Kiểm tra lại năm trong ô ngày.` : (all.length ? `File có ngày từ ${all[0].split("-").reverse().join("/")} đến ${all[all.length - 1].split("-").reverse().join("/")}.` : "File không có dòng ngày nào.");
+    showWarn("Không có dữ liệu trong khoảng đã chọn. " + hint);
+    document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> 0 dòng. ${esc(hint)}</div>`;
+  }
   IG.plan = {recs, dup, errs: [], createHM: 0, per};
   const sample = recs.slice(0, 6).map(x => `<tr><td>${esc(x.rec[0])}</td><td>${esc(x.rec[1])}</td><td style="text-align:left;font-size:12px">${esc(x.rec[2].split("|").filter(Boolean).slice(0, 10).join(" "))}…</td></tr>`).join("");
   document.getElementById("igSum").innerHTML = `<div class="impm-sum"><b>Xem trước:</b> ${recs.length} nhân viên theo kỳ mới · ${dup} trùng (bỏ qua)
@@ -2660,13 +2670,18 @@ function igGridDefaultRange(target, sheets){
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return {from: min.slice(0, 7) + "-01", to: `${y}-${igPad(m)}-${igPad(last)}`};
 }
+function igAutoToggle(){
+  const a = document.getElementById("igAuto").checked;
+  document.getElementById("igRangeBox").style.display = a ? "none" : "grid";
+}
 function igRangeHtml(){
   if (!IG_GRID_TARGETS[IG.target]) return "";
   if (!IG.range) IG.range = igGridDefaultRange(IG.target, IG.sheets);
   if (!IG.range) return "";
   const lab = IG.target === "TRUC_CA" ? "Lịch trực: đầu tháng đến cuối tháng" : "Chấm công: từ ngày 25 đến ngày 24 tháng sau";
   return `<div class="impm-sum" style="margin-top:10px"><b>Khoảng thời gian nhập</b> <small class="muted">(${lab})</small>
-    <div class="ckmeta" style="margin-top:8px"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igAuto" checked onchange="igAutoToggle()"> <b>Tự lấy khoảng ngày theo từng sheet trong file (khuyên dùng)</b></label>
+    <div class="ckmeta" id="igRangeBox" style="margin-top:8px;display:none"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
     <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igOverwrite"> <b>Ghi đè kỳ đã có</b> <small class="muted">(dùng khi sửa lại ký hiệu của kỳ đã nhập)</small></label></div>`;
 }
