@@ -2471,7 +2471,7 @@ function igHtml(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn primary" style="cursor:pointer">Chọn file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="igLoad(this)"></label>
       <button class="btn ghost" onclick="igTemplate()">Tải file mẫu</button></div>
     <div id="igSheets"></div><div id="igMap"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreview()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button>${dnBillCan() ? '<button class="btn danger" onclick="igCleanOld()">Dọn dữ liệu nhập cũ (Lịch trực, Chấm công)</button>' : ""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost" onclick="igPreviewSafe()">Xem trước</button><button class="btn primary" onclick="igDo()">Nhập dữ liệu</button>${dnBillCan() ? '<button class="btn danger" onclick="igCleanOld()">Dọn dữ liệu nhập cũ (Lịch trực, Chấm công)</button>' : ""}</div>
     <div id="igSum"></div></div>
     <div class="dcard" style="margin-bottom:14px"><h3>Nhật ký nhập dữ liệu</h3>${igLogHtml()}</div>`;
 }
@@ -2670,6 +2670,10 @@ function igGridDefaultRange(target, sheets){
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return {from: min.slice(0, 7) + "-01", to: `${y}-${igPad(m)}-${igPad(last)}`};
 }
+function igPreviewSafe(){
+  try { return igPreview(); }
+  catch (e) { console.error(e); showWarn("Không xem trước được: " + (e && e.message ? e.message : e)); return null; }
+}
 function igAutoToggle(){
   const a = document.getElementById("igAuto").checked;
   document.getElementById("igRangeBox").style.display = a ? "none" : "grid";
@@ -2680,8 +2684,8 @@ function igRangeHtml(){
   if (!IG.range) return "";
   const lab = IG.target === "TRUC_CA" ? "Lịch trực: đầu tháng đến cuối tháng" : "Chấm công: từ ngày 25 đến ngày 24 tháng sau";
   return `<div class="impm-sum" style="margin-top:10px"><b>Khoảng thời gian nhập</b> <small class="muted">(${lab})</small>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igAuto" checked onchange="igAutoToggle()"> <b>Tự lấy khoảng ngày theo từng sheet trong file (khuyên dùng)</b></label>
-    <div class="ckmeta" id="igRangeBox" style="margin-top:8px;display:none"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igAuto" onchange="igAutoToggle()"> <b>Tự lấy khoảng ngày theo từng sheet trong file</b></label>
+    <div class="ckmeta" id="igRangeBox" style="margin-top:8px;display:grid"><label>Từ ngày<input class="in" type="date" id="igFrom" value="${IG.range.from}"></label><label>Đến ngày<input class="in" type="date" id="igTo" value="${IG.range.to}"></label></div>
     <small class="muted">Chỉ các ngày nằm trong khoảng này được nhập. Ngày ngoài khoảng sẽ bị bỏ qua.</small>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="igOverwrite"> <b>Ghi đè kỳ đã có</b> <small class="muted">(dùng khi sửa lại ký hiệu của kỳ đã nhập)</small></label></div>`;
 }
